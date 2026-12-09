@@ -11,6 +11,8 @@ export interface ContactRecord {
   name: string | null;
   emails: string[];
   companyKey: string | null;
+  /** Job title, from a quick entry or a LinkedIn headline. */
+  title?: string;
 }
 
 export interface OpportunityRecord {
@@ -20,6 +22,8 @@ export interface OpportunityRecord {
   companyKey: string | null;
   /** First contact; other people writing about it are flagged. */
   contactKey: string | null;
+  /** Everyone who wrote about it, first contact included. */
+  contacts: string[];
   facts: JobFacts;
   status: 'open' | 'declined';
   queue: Queue;
@@ -60,6 +64,8 @@ export class Memory {
   readonly opportunityByMessageId = new Map<string, OpportunityRecord>();
   readonly opportunityBySubject = new Map<string, OpportunityRecord>();
   readonly prospectByMessageId = new Map<string, ProspectRecord>();
+  /** Display names of companies missing from the reference data. */
+  readonly companyNames = new Map<string, string>();
   private readonly byEmail = new Map<string, string>();
 
   /** Prospects come from the sequence engine: known before their first email is sent. */
@@ -131,6 +137,15 @@ export class Memory {
 
   opportunitiesOf(contactKey: string): OpportunityRecord[] {
     return this.opportunities.filter((o) => o.contactKey === contactKey);
+  }
+
+  /** Opportunities a person wrote about, as first contact or not. */
+  opportunitiesInvolving(contactKey: string): OpportunityRecord[] {
+    return this.opportunities.filter((o) => o.contacts.includes(contactKey));
+  }
+
+  hasProspectsAt(companyKey: string): boolean {
+    return [...this.prospects.values()].some((p) => p.companyKey === companyKey);
   }
 
   openOpportunitiesAt(companyKey: string): OpportunityRecord[] {

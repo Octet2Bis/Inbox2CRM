@@ -127,3 +127,16 @@ export function returnFromAbsence(text: string, from: Day): Day | null {
   const date = explicitDate(until[1], from);
   return date ? onBusinessDay(addDays(date, 1)) : null;
 }
+
+/** Minutes between UTC and local time in this zone at this instant (+60 for Paris in winter). */
+function offsetMinutes(date: Date, timeZone: string): number {
+  const name = new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'longOffset' }).formatToParts(date).find((p) => p.type === 'timeZoneName')?.value ?? 'GMT';
+  const m = /GMT([+-])(\d{2}):?(\d{2})?/.exec(name);
+  return m ? (m[1] === '-' ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3] ?? 0)) : 0;
+}
+
+/** ISO instant (UTC) of a local date and hour in a time zone. */
+export function zonedIso(day: Day, hour: number, timeZone: string): string {
+  const guess = Date.UTC(day.y, day.m - 1, day.d, hour);
+  return new Date(guess - offsetMinutes(new Date(guess), timeZone) * 60_000).toISOString();
+}

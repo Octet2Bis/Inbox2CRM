@@ -23,6 +23,32 @@ export interface Decision {
   due: string | null;
   /** Why, in one line, for the operator and for the replay report. */
   reason: string;
+  /** What the CRM writer needs; absent when nothing is written. */
+  record?: DecisionRecord;
+}
+
+/** Deal stages the chain can propose; the writer never moves a deal backwards. */
+export type StageKey = 'new' | 'in_conversation' | 'interview' | 'offer' | 'won' | 'lost' | 'no_response';
+
+export interface DealRef {
+  /** opp:<first event> for a job opening, prospect:<company> for prospecting. */
+  key: string;
+  origin: 'recruiter_approach' | 'prospecting' | 'referral' | 'radar_offer';
+  name: string;
+  amountEur: number | null;
+  /** Stage this event moves the deal to, or null for no change. */
+  stage: StageKey | null;
+}
+
+export interface DecisionRecord {
+  channel: 'email' | 'linkedin' | 'telegram';
+  at: string;
+  summary: string;
+  text: string;
+  from: { name: string; email: string } | null;
+  contact: { key: string; name: string | null; email: string | null; title: string | null; sequence: 'active' | 'stopped' | null } | null;
+  company: { key: string; name: string; domain: string | null; city: string | null; country: string | null } | null;
+  deal: DealRef | null;
 }
 
 interface Draft {
@@ -35,6 +61,7 @@ interface Draft {
   missing?: string[];
   flags?: string[];
   due?: Day | null;
+  deal?: DealRef | null;
 }
 
 /** A message reduced to what the rules read, after a forward is unwrapped. */
@@ -161,7 +188,51 @@ export class Router {
       flags: unique(d.flags ?? []),
       due: d.due ? formatDay(d.due) : null,
       reason: d.reason,
+      ...((d.crm_write ?? true) ? { record: this.recordFor(event, d) } : {}),
     };
+  }
+
+  private companyName(key: string): string {
+    return this.companies.byKey(key)?.name ?? this.memory.companyNames.get(key) ?? key;
+  }
+
+  private recordFor(event: InboundEvent, d: Draft): DecisionRecord {
+    const contact = d.contact ? this.memory.contacts.get(d.contact) : undefined;
+    const prospect = d.contact ? this.memory.prospectOf(d.contact) : undefined;
+    const key = d.company ?? null;
+    const ref = key ? this.companies.byKey(key) : undefined;
+    const isEmail = event.channel === 'email';
+    return {
+      channel: !isEmail ? 'telegram' : this.config.senders.linkedin_domains.includes(domainOf(event.from.email)) ? 'linkedin' : 'email',
+      at: event.received_at,
+      summary: isEmail ? event.subject : event.text.replace(/^\/contact\s+/i, '').split(/\s+[—–]\s+/)[0],
+      text: isEmail ? event.body : event.text,
+      from: isEmail ? event.from : null,
+      contact: contact
+        ? { key: contact.key, name: contact.name, email: contact.emails[0] ?? null, title: contact.title ?? null, sequence: prospect ? (prospect.sequenceActive ? 'active' : 'stopped') : null }
+        : null,
+      company: key
+        ? { key, name: this.companyName(key), domain: ref?.key ?? (key.startsWith('name:') ? null : key), city: ref?.city ?? null, country: ref?.country ?? null }
+        : null,
+      deal: d.deal ?? null,
+    };
+  }
+
+  private prospectDeal(companyKey: string, stage: StageKey | null): DealRef {
+    return { key: `prospect:${companyKey}`, origin: 'prospecting', name: `Prospecting – ${this.companyName(companyKey)}`, amountEur: null, stage };
+  }
+
+  private openingDeal(opp: OpportunityRecord, stage: StageKey | null): DealRef {
+    const agency = opp.companyKey ? this.companies.byKey(opp.companyKey)?.remote_policy === 'agency' : false;
+    const at = opp.companyKey ? this.companyName(opp.companyKey) : 'unknown company';
+    const where = agency && opp.facts.hiringCompany ? `${this.companyName(opp.facts.hiringCompany)} (via ${at})` : at;
+    const name = opp.facts.role ? `${opp.facts.role} – ${where}` : `${where} – role to qualify`;
+    return { key: `opp:${opp.id}`, origin: 'recruiter_approach', name, amountEur: opp.facts.salaryEur, stage };
+  }
+
+  /** After a no or a bounce, the prospecting deal closes only when nobody else at the company is still open. */
+  private closingStage(companyKey: string, stage: 'lost' | 'no_response'): StageKey | null {
+    return [...this.memory.prospects.values()].some((p) => p.companyKey === companyKey && p.stage !== 'closed') ? null : stage;
   }
 
   private noise(event: InboundEvent, reason: string, flags: string[] = []): Decision {
@@ -252,7 +323,7 @@ export class Router {
       const due = returnFromAbsence(mail.body, day) ?? addBusinessDays(day, noDate);
       return this.finish(e, {
         type: 'auto_reply_ooo', queue: 'follow_up', company: p.companyKey, contact: p.contactKey,
-        flags: p.sequenceActive ? ['shift_sequence'] : [], due,
+        flags: p.sequenceActive ? ['shift_sequence'] : [], due, deal: this.prospectDeal(p.companyKey, null),
         reason: 'Out of office: the next step moves to the next business day after the return date.',
       });
     }
@@ -282,7 +353,7 @@ export class Router {
     prospect.stage = 'closed';
     return this.finish(e, {
       type: 'bounce', queue: 'to_qualify', company: prospect.companyKey, contact: prospect.contactKey,
-      missing: ['valid_email'], flags, reason: 'Hard bounce: the address is wrong; another way to reach this person is needed.',
+      missing: ['valid_email'], flags, deal: this.prospectDeal(prospect.companyKey, this.closingStage(prospect.companyKey, 'no_response')), reason: 'Hard bounce: the address is wrong; another way to reach this person is needed.',
     });
   }
 
@@ -297,7 +368,7 @@ export class Router {
       const contact = person ? this.memory.createContact(mail.from.name, p.companyKey, mail.from.email).key : null;
       return this.finish(e, {
         type: 'third_party_reply', queue: 'to_qualify', company: p.companyKey, contact,
-        missing: person ? [] : ['contact_name'], flags: [...flags, 'third_party_reply'],
+        missing: person ? [] : ['contact_name'], flags: [...flags, 'third_party_reply'], deal: this.prospectDeal(p.companyKey, null),
         reason: 'Someone else answered for the prospect: a human decides what comes next.',
       });
     }
@@ -310,7 +381,7 @@ export class Router {
     };
     return this.finish(e, {
       type: type[intent], queue: result.queue, company: p.companyKey, contact: p.contactKey,
-      flags: [...flags, ...result.flags], due: result.due, reason: result.reason,
+      flags: [...flags, ...result.flags], due: result.due, reason: result.reason, deal: this.prospectDeal(p.companyKey, result.stage),
     });
   }
 
@@ -341,7 +412,7 @@ export class Router {
     return contact;
   }
 
-  private applyAnswer(p: ProspectRecord, intent: Intent, text: string, day: Day, referral: ContactRecord | null): { queue: Queue; flags: string[]; due: Day | null; reason: string } {
+  private applyAnswer(p: ProspectRecord, intent: Intent, text: string, day: Day, referral: ContactRecord | null): { queue: Queue; flags: string[]; due: Day | null; reason: string; stage: StageKey | null } {
     const flags: string[] = [];
     const wasActive = p.sequenceActive;
     if (wasActive) flags.push('stop_sequence');
@@ -350,19 +421,20 @@ export class Router {
       case 'unsubscribe':
         p.optedOut = true;
         p.stage = 'closed';
-        return { queue: 'none', flags: [...flags, 'suppress'], due: null, reason: 'Opt-out: stop, add to the suppression list, no reply.' };
+        return { queue: 'none', flags: [...flags, 'suppress'], due: null, reason: 'Opt-out: stop, add to the suppression list, no reply.', stage: this.closingStage(p.companyKey, 'lost') };
       case 'referral':
         p.stage = 'referred';
-        return { queue: 'act_today', flags: [...flags, `referral:${referral!.key}`], due: null, reason: 'Referral: write to the person named.' };
+        return { queue: 'act_today', flags: [...flags, `referral:${referral!.key}`], due: null, reason: 'Referral: write to the person named.', stage: 'in_conversation' };
       case 'negative':
         p.stage = 'closed';
-        return { queue: 'none', flags: [...flags, 'closed_lost'], due: null, reason: 'Clear no: close the opportunity.' };
+        return { queue: 'none', flags: [...flags, 'closed_lost'], due: null, reason: 'Clear no: close the opportunity.', stage: this.closingStage(p.companyKey, 'lost') };
       case 'not_now':
         p.stage = 'not_now';
         return {
           queue: 'follow_up', flags: wasActive ? flags : [...flags, 'in_conversation'],
           due: dueFromText(text, day) ?? addBusinessDays(day, this.config.follow_up_days.no_date_business_days),
           reason: 'Not now: come back on the date given.',
+          stage: 'in_conversation',
         };
       case 'positive': {
         if (p.optedOut) flags.push('opted_out_contact_wrote_back');
@@ -370,7 +442,7 @@ export class Router {
         if (CONFIRMED_MEETING.test(fold(text))) flags.push('meeting');
         p.stage = 'conversation';
         const reason = p.optedOut ? 'Opted out, then wrote first: answer, never back in a sequence.' : 'Positive answer: reply today.';
-        return { queue: 'act_today', flags, due: null, reason };
+        return { queue: 'act_today', flags, due: null, reason, stage: flags.includes('meeting') ? 'interview' : 'in_conversation' };
       }
     }
   }
@@ -384,6 +456,7 @@ export class Router {
     const domain = domainOf(sender);
     const ref = this.companies.byDomain(domain);
     const companyKey = ref?.key ?? domain;
+    if (!ref) this.memory.companyNames.set(domain, domain.split('.')[0].replace(/^./, (c) => c.toUpperCase()));
     const extra = [...flags];
     const missing: string[] = [];
     if (ref && domain !== ref.key) extra.push('domain_alias');
@@ -449,12 +522,13 @@ export class Router {
       opp = existing;
     } else {
       opp = {
-        id: e.id, companyKey: input.companyKey, contactKey: input.contact?.key ?? null,
+        id: e.id, companyKey: input.companyKey, contactKey: input.contact?.key ?? null, contacts: [],
         facts: { ...facts, family: facts.family ?? familyHint(t, this.config) },
         status: 'open', queue: 'to_qualify', requalified: false,
       };
       this.memory.opportunities.push(opp);
     }
+    if (input.contact && !opp.contacts.includes(input.contact.key)) opp.contacts.push(input.contact.key);
     const messageId = input.headers['message-id'];
     if (messageId) this.memory.opportunityByMessageId.set(messageId, opp);
     const subjectKey = normaliseSubject(input.subject);
@@ -480,7 +554,7 @@ export class Router {
       const flags: string[] = input.flags.filter((flag) => flag === 'linkedin' || flag === 'forwarded');
       if (agency) flags.push('agency');
       flags.push(decline);
-      return this.finish(e, { ...base, queue: 'decline', missing: contactGaps, flags, reason: `Declined: ${DECLINE_TEXT[decline]}.` });
+      return this.finish(e, { ...base, queue: 'decline', missing: contactGaps, flags, reason: `Declined: ${DECLINE_TEXT[decline]}.`, deal: this.openingDeal(opp, 'lost') });
     }
 
     const senior = isSeniorTitle(f.role, this.config) && !opp.requalified;
@@ -513,7 +587,8 @@ export class Router {
     const why = qualify
       ? `To qualify: ${[...(senior ? ['senior title'] : []), ...gaps, ...contactGaps].join(', ')}.`
       : 'Passes the filters: answer within the deadline.';
-    return this.finish(e, { ...base, queue, missing: [...contactGaps, ...(qualify ? gaps : [])], flags, reason: why });
+    const stage: StageKey | null = flags.includes('interview_invite') || flags.includes('interview_scheduling') ? 'interview' : existing ? null : 'new';
+    return this.finish(e, { ...base, queue, missing: [...contactGaps, ...(qualify ? gaps : [])], flags, reason: why, deal: this.openingDeal(opp, stage) });
   }
 
   // -------------------------------------------------------------------------
@@ -536,8 +611,11 @@ export class Router {
     const companyName = /\s(?:chez|at|@)\s+(.+)$/i.exec(headline)?.[1]?.trim();
     const ref = (companyName ? this.companies.byName(companyName) ?? this.companies.namedIn(companyName)[0] : undefined) ?? this.companies.namedIn(headline)[0];
     const companyKey = ref?.key ?? (companyName ? `name:${slug(companyName)}` : null);
+    if (companyKey && !ref && companyName) this.memory.companyNames.set(companyKey, companyName);
     const contact = this.memory.findContact(name, companyKey) ?? this.memory.createContact(name, companyKey, null);
     if (!contact.companyKey && companyKey) contact.companyKey = companyKey;
+    const title = headline.split(/\s(?:chez|at|@)\s/i)[0]?.trim();
+    if (title && !contact.title) contact.title = title;
     return { contact, ref, companyKey: contact.companyKey ?? companyKey };
   }
 
@@ -557,6 +635,7 @@ export class Router {
       return this.finish(e, {
         type: 'linkedin_message', queue: result.queue, company: prospect.companyKey, contact: contact.key, missing,
         flags: [...flags, ...result.flags], due: result.due, reason: `Prospect answered on LinkedIn. ${result.reason}`,
+        deal: this.prospectDeal(prospect.companyKey, result.stage),
       });
     }
     return this.routeRecruiting(e, {
@@ -570,10 +649,11 @@ export class Router {
     const headline = e.body.split('\n')[1]?.trim() ?? '';
     const { contact, companyKey } = this.linkedInPerson(person, headline);
     const flags = ['linkedin'];
-    if (this.memory.prospectOf(contact.key)?.sequenceActive) flags.push('known_prospect');
+    const prospect = this.memory.prospectOf(contact.key);
+    if (prospect?.sequenceActive) flags.push('known_prospect');
     return this.finish(e, {
       type: 'linkedin_invite_accepted', queue: 'follow_up', company: companyKey, contact: contact.key,
-      missing: contact.emails.length ? [] : ['email'], flags,
+      missing: contact.emails.length ? [] : ['email'], flags, deal: prospect ? this.prospectDeal(prospect.companyKey, null) : null,
       due: addBusinessDays(this.day(e), this.config.follow_up_days.linkedin_invite_accepted_business_days),
       reason: 'Invitation accepted: write a first message by hand.',
     });
@@ -593,6 +673,7 @@ export class Router {
     let ref = entry.domain ? this.companies.byDomain(entry.domain) : undefined;
     if (!ref && entry.companyName) ref = this.companies.byName(entry.companyName) ?? this.companies.namedIn(entry.companyName)[0];
     let companyKey: string | null = ref?.key ?? entry.domain ?? (entry.companyName ? `name:${slug(entry.companyName)}` : null);
+    if (companyKey && !ref && entry.companyName) this.memory.companyNames.set(companyKey, entry.companyName);
 
     const fullName = entry.name !== null && entry.name.trim().split(/\s+/).length >= 2;
     let contact = entry.email ? this.memory.contactByEmail(entry.email) : undefined;
@@ -616,6 +697,10 @@ export class Router {
       });
     }
     contact ??= this.memory.createContact(entry.name!, companyKey, null);
+    if (entry.title && !contact.title) contact.title = entry.title;
+    const opening = this.memory.opportunitiesInvolving(contact.key).at(-1);
+    const dealFor = (stage: StageKey | null): DealRef | null =>
+      opening ? this.openingDeal(opening, stage) : companyKey ? this.prospectDeal(companyKey, stage) : null;
     let addsEmail = false;
     if (entry.email && !contact.emails.includes(entry.email)) {
       this.memory.addEmail(contact, entry.email);
@@ -626,20 +711,20 @@ export class Router {
 
     const rest = fold(entry.note.replace(EMAIL_RE, '')).replace(/[\s.,;:—–-]+/g, ' ').trim();
     if (addsEmail && rest === '') {
-      return this.finish(e, { ...base, queue: 'none', flags: ['enrichment_only'], reason: 'Adds the email of a known contact; no new action.' });
+      return this.finish(e, { ...base, queue: 'none', flags: ['enrichment_only'], reason: 'Adds the email of a known contact; no new action.', deal: dealFor(null) });
     }
 
     const latest = this.memory.opportunitiesOf(contact.key).at(-1);
     if (latest && latest.queue === 'to_qualify' && !NEGATIVE_NOTE.test(note)) {
       latest.requalified = true;
       latest.queue = 'act_today';
-      return this.finish(e, { ...base, queue: 'act_today', flags: ['requalified', ...country], reason: 'The operator says the blocking reason is gone: answer now.' });
+      return this.finish(e, { ...base, queue: 'act_today', flags: ['requalified', ...country], reason: 'The operator says the blocking reason is gone: answer now.', deal: dealFor(null) });
     }
 
     const date = dueFromText(entry.note, day);
     if (date) {
       const kind = INTERVIEW.test(note) ? ['interview'] : MEETING.test(note) ? ['meeting'] : [];
-      return this.finish(e, { ...base, queue: 'follow_up', due: date, flags: [...kind, ...country], reason: 'Date given in the note: follow up on that day.' });
+      return this.finish(e, { ...base, queue: 'follow_up', due: date, flags: [...kind, ...country], reason: 'Date given in the note: follow up on that day.', deal: dealFor(kind.length ? 'interview' : null) });
     }
 
     const step = LI_MESSAGE_SENT.test(note) ? 'linkedin_message_sent' : LI_ACCEPTED.test(note) ? 'linkedin_invite_accepted' : LI_INVITE_SENT.test(note) ? 'linkedin_invite_sent' : null;
@@ -648,17 +733,17 @@ export class Router {
         step === 'linkedin_message_sent' ? onBusinessDay(addDays(day, days.linkedin_message_sent_days))
         : addBusinessDays(day, step === 'linkedin_invite_accepted' ? days.linkedin_invite_accepted_business_days : days.linkedin_invite_sent_business_days);
       const prospect = this.memory.prospectOf(contact.key)?.sequenceActive ? ['known_prospect'] : [];
-      return this.finish(e, { ...base, queue: 'follow_up', due, flags: [step, ...prospect, ...country], reason: 'LinkedIn step done by hand: check the next one on the due date.' });
+      return this.finish(e, { ...base, queue: 'follow_up', due, flags: [step, ...prospect, ...country], reason: 'LinkedIn step done by hand: check the next one on the due date.', deal: dealFor(null) });
     }
 
     if (WARM_NOTE.test(note)) {
       const referral = /\brecommand/.test(note) ? ['referral'] : [];
-      return this.finish(e, { ...base, queue: 'act_today', flags: [...referral, ...country], reason: 'Someone asked for something or was referred: answer quickly.' });
+      return this.finish(e, { ...base, queue: 'act_today', flags: [...referral, ...country], reason: 'Someone asked for something or was referred: answer quickly.', deal: dealFor(null) });
     }
 
     return this.finish(e, {
       ...base, queue: 'follow_up', due: addBusinessDays(day, days.quick_entry_business_days), flags: country,
-      reason: 'New contact entered by hand: next step on the next business day.',
+      reason: 'New contact entered by hand: next step on the next business day.', deal: dealFor(null),
     });
   }
 }

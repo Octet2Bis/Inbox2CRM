@@ -33,6 +33,20 @@
     "no_cold_email_countries": ["DE", "AT"],
     "stop_on": ["reply", "unsubscribe", "bounce", "manual_stop"]
   },
+  "crm": {
+    "_comment": "Deal pipeline and stage ids. These are placeholders; the ids of the operator's own CRM account go in .local/config.json.",
+    "pipeline": "default",
+    "stages": {
+      "new": "stage-new",
+      "in_conversation": "stage-in-conversation",
+      "interview": "stage-interview",
+      "offer": "stage-offer",
+      "won": "stage-won",
+      "lost": "stage-lost",
+      "no_response": "stage-no-response"
+    },
+    "follow_up_hour": 9
+  },
   "senders": {
     "linkedin_domains": ["linkedin.com"],
     "operator_addresses": ["operator@ops.example"],

@@ -32,6 +32,13 @@ export interface Config {
     no_cold_email_countries: string[];
     stop_on: string[];
   };
+  crm: {
+    pipeline: string;
+    /** Stage id in the CRM for each stage the chain can propose. */
+    stages: Record<'new' | 'in_conversation' | 'interview' | 'offer' | 'won' | 'lost' | 'no_response', string>;
+    /** Local hour of the due time of follow-up tasks. */
+    follow_up_hour: number;
+  };
   senders: {
     linkedin_domains: string[];
     operator_addresses: string[];
