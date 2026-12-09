@@ -31,13 +31,13 @@ The queue says what the operator has to do next with an event.
 
 | Queue | Meaning | Default deadline |
 |---|---|---|
-| `act_today` | Someone is waiting for an answer | 48 h |
+| `act_today` | Someone is waiting for an answer | 2 business days |
 | `follow_up` | Nothing to answer now; come back on the due date | the due date |
-| `to_qualify` | Missing or ambiguous information; a human decides | 72 h |
-| `decline` | Does not pass the filters; a polite answer is enough | 5 days |
+| `to_qualify` | Missing or ambiguous information; a human decides | 3 business days |
+| `decline` | Does not pass the filters; a polite answer is enough | 3 business days |
 | `none` | No action: noise, opt-out, exact repeat, enrichment only | none |
 
-The rules that pick the queue are listed in [routing.md](routing.md). Deadlines and filters are set in `config/example.json` for the demo. The operator's real settings live in `.local/config.json`, which is never committed.
+Business days skip Saturdays and Sundays; an event received on a weekend counts from Monday. The rules that pick the queue are listed in [routing.md](routing.md). Deadlines and filters are set in `config/example.json` for the demo. The operator's real settings live in `.local/config.json`, which is never committed.
 
 ## Filters used by the labels
 

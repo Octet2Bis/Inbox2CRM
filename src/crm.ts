@@ -3,7 +3,7 @@
 // network, so the plan can be read and tested before anything is written.
 
 import type { Config } from './config.ts';
-import { localDay, zonedIso } from './dates.ts';
+import { businessDeadline, localDay, zonedIso } from './dates.ts';
 import type { Decision, StageKey } from './route.ts';
 
 export type Properties = Record<string, string>;
@@ -16,7 +16,7 @@ export interface WritePlan {
   /** One trace per event: the email itself, or a note for LinkedIn and quick entries. */
   activity: { type: 'emails' | 'notes'; properties: Properties };
   /** The next action, one open task per deal (or per contact when there is no deal). */
-  task: { thread: string; action: 'open' | 'complete'; dueAt: string; properties: Properties } | null;
+  task: { thread: string; queue: string; action: 'open' | 'complete'; dueAt: string; properties: Properties } | null;
 }
 
 const PRIORITY: Record<string, string> = { act_today: 'HIGH', follow_up: 'MEDIUM', to_qualify: 'LOW', decline: 'LOW' };
@@ -92,19 +92,21 @@ export function planWrites(d: Decision, config: Config): WritePlan | null {
   if (d.queue !== 'none') {
     const dueAt = d.queue === 'follow_up' && d.due
       ? zonedIso({ y: Number(d.due.slice(0, 4)), m: Number(d.due.slice(5, 7)), d: Number(d.due.slice(8, 10)) }, config.crm.follow_up_hour, config.timezone)
-      : new Date(Date.parse(r.at) + (config.queues[d.queue]?.sla_hours ?? 48) * 3_600_000).toISOString();
+      : businessDeadline(r.at, config.queues[d.queue]?.business_days ?? 2, config.timezone, config.crm.follow_up_hour);
     const who = r.contact?.name ?? r.company?.name ?? r.summary;
     const where = r.contact?.name && r.company ? ` (${r.company.name})` : '';
+    const role = r.deal?.role ? ` · ${r.deal.role}` : '';
     const lines = [d.reason];
     if (d.missing.length) lines.push(`Missing: ${d.missing.join(', ')}`);
     if (d.flags.length) lines.push(`Flags: ${d.flags.join(', ')}`);
     lines.push(`Event: ${d.event_id} · ${r.channel} · ${localDay(r.at, config.timezone).d}/${localDay(r.at, config.timezone).m} · ${r.summary}`);
     task = {
       thread,
+      queue: d.queue,
       action: 'open',
       dueAt,
       properties: {
-        hs_task_subject: `${config.queues[d.queue]?.label ?? d.queue} : ${who}${where}`,
+        hs_task_subject: `${config.queues[d.queue]?.label ?? d.queue} : ${who}${where}${role}`,
         hs_task_body: lines.join('\n'),
         hs_timestamp: dueAt,
         hs_task_status: 'NOT_STARTED',
@@ -113,7 +115,7 @@ export function planWrites(d: Decision, config: Config): WritePlan | null {
       },
     };
   } else if (d.flags.includes('suppress') || d.flags.includes('closed_lost')) {
-    task = { thread, action: 'complete', dueAt: at, properties: { hs_task_status: 'COMPLETED' } };
+    task = { thread, queue: d.queue, action: 'complete', dueAt: at, properties: { hs_task_status: 'COMPLETED' } };
   }
 
   return { eventId: d.event_id, company, contact, deal, activity, task };

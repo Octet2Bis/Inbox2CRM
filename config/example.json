@@ -15,10 +15,10 @@
     "salary_fx_to_eur": { "EUR": 1, "GBP": 1.15, "USD": 0.9 }
   },
   "queues": {
-    "act_today": { "label": "Répondre aujourd'hui", "sla_hours": 48 },
+    "act_today": { "label": "Répondre aujourd'hui", "business_days": 2 },
     "follow_up": { "label": "Relancer" },
-    "to_qualify": { "label": "À qualifier", "sla_hours": 72 },
-    "decline": { "label": "Décliner poliment", "sla_hours": 120 }
+    "to_qualify": { "label": "À qualifier", "business_days": 3 },
+    "decline": { "label": "Décliner poliment", "business_days": 3 }
   },
   "follow_up_days": {
     "quick_entry_business_days": 1,
@@ -45,7 +45,17 @@
       "lost": "stage-lost",
       "no_response": "stage-no-response"
     },
-    "follow_up_hour": 9
+    "follow_up_hour": 9,
+    "portal_id": null,
+    "ui_domain": "app.hubspot.com"
+  },
+  "alerts": {
+    "language": "fr",
+    "summary_time": "08:30",
+    "quiet_from": "20:00",
+    "business_days_only": true,
+    "max_messages_per_day": 8,
+    "max_lines_per_section": 5
   },
   "senders": {
     "linkedin_domains": ["linkedin.com"],

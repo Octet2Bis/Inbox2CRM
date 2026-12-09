@@ -11,6 +11,7 @@
     "fixtures": "node fixtures/build.ts",
     "fixtures:check": "node fixtures/build.ts --check",
     "replay": "node src/replay.ts",
+    "alerts:preview": "node src/preview-alerts.ts",
     "test": "node --test test/*.test.ts"
   }
 }

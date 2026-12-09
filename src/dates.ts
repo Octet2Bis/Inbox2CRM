@@ -15,6 +15,15 @@ export function localDay(iso: string, timeZone: string): Day {
   return { y: get('year'), m: get('month'), d: get('day') };
 }
 
+/** Local date and minutes since midnight of an instant in a time zone. */
+export function localTime(iso: string, timeZone: string): { day: Day; minutes: number } {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(new Date(iso));
+  const get = (type: string) => Number(parts.find((p) => p.type === type)?.value);
+  return { day: { y: get('year'), m: get('month'), d: get('day') }, minutes: get('hour') * 60 + get('minute') };
+}
+
 const toUtc = (day: Day) => new Date(Date.UTC(day.y, day.m - 1, day.d));
 const fromUtc = (date: Date): Day => ({ y: date.getUTCFullYear(), m: date.getUTCMonth() + 1, d: date.getUTCDate() });
 
@@ -135,8 +144,21 @@ function offsetMinutes(date: Date, timeZone: string): number {
   return m ? (m[1] === '-' ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3] ?? 0)) : 0;
 }
 
-/** ISO instant (UTC) of a local date and hour in a time zone. */
-export function zonedIso(day: Day, hour: number, timeZone: string): string {
-  const guess = Date.UTC(day.y, day.m - 1, day.d, hour);
+/** ISO instant (UTC) of a local date and time in a time zone. */
+export function zonedIso(day: Day, hour: number, timeZone: string, minute = 0): string {
+  const guess = Date.UTC(day.y, day.m - 1, day.d, hour, minute);
   return new Date(guess - offsetMinutes(new Date(guess), timeZone) * 60_000).toISOString();
+}
+
+/**
+ * Deadline `days` business days after an instant, at the same local time. An
+ * instant on a weekend counts from the next Monday at `startHour`.
+ */
+export function businessDeadline(iso: string, days: number, timeZone: string, startHour: number): string {
+  let { day, minutes } = localTime(iso, timeZone);
+  if (isWeekend(day)) {
+    day = onBusinessDay(day);
+    minutes = startHour * 60;
+  }
+  return zonedIso(addBusinessDays(day, days), Math.floor(minutes / 60), timeZone, minutes % 60);
 }

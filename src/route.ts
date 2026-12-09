@@ -35,6 +35,8 @@ export interface DealRef {
   key: string;
   origin: 'recruiter_approach' | 'prospecting' | 'referral' | 'radar_offer';
   name: string;
+  /** Job title of an opening, when known. */
+  role: string | null;
   amountEur: number | null;
   /** Stage this event moves the deal to, or null for no change. */
   stage: StageKey | null;
@@ -219,7 +221,7 @@ export class Router {
   }
 
   private prospectDeal(companyKey: string, stage: StageKey | null): DealRef {
-    return { key: `prospect:${companyKey}`, origin: 'prospecting', name: `Prospecting – ${this.companyName(companyKey)}`, amountEur: null, stage };
+    return { key: `prospect:${companyKey}`, origin: 'prospecting', name: `Prospecting – ${this.companyName(companyKey)}`, role: null, amountEur: null, stage };
   }
 
   private openingDeal(opp: OpportunityRecord, stage: StageKey | null): DealRef {
@@ -227,7 +229,7 @@ export class Router {
     const at = opp.companyKey ? this.companyName(opp.companyKey) : 'unknown company';
     const where = agency && opp.facts.hiringCompany ? `${this.companyName(opp.facts.hiringCompany)} (via ${at})` : at;
     const name = opp.facts.role ? `${opp.facts.role} – ${where}` : `${where} – role to qualify`;
-    return { key: `opp:${opp.id}`, origin: 'recruiter_approach', name, amountEur: opp.facts.salaryEur, stage };
+    return { key: `opp:${opp.id}`, origin: 'recruiter_approach', name, role: opp.facts.role ?? null, amountEur: opp.facts.salaryEur, stage };
   }
 
   /** After a no or a bounce, the prospecting deal closes only when nobody else at the company is still open. */

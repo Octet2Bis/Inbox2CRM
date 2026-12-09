@@ -17,7 +17,8 @@ export interface Config {
     /** Rough rates used only to compare a stated salary with the floor. */
     salary_fx_to_eur: Record<string, number>;
   };
-  queues: Record<string, { label: string; sla_hours?: number }>;
+  /** Label of each queue, and for the queues that wait on the operator, the business days allowed. */
+  queues: Record<string, { label: string; business_days?: number }>;
   follow_up_days: {
     quick_entry_business_days: number;
     linkedin_invite_sent_business_days: number;
@@ -38,6 +39,21 @@ export interface Config {
     stages: Record<'new' | 'in_conversation' | 'interview' | 'offer' | 'won' | 'lost' | 'no_response', string>;
     /** Local hour of the due time of follow-up tasks. */
     follow_up_hour: number;
+    /** Account id and app domain, only used to link alerts to CRM records (no link when null). */
+    portal_id: string | null;
+    ui_domain: string;
+  };
+  alerts: {
+    language: 'fr' | 'en';
+    /** Local time of the daily summary; nothing is sent before it. */
+    summary_time: string;
+    /** Local time after which nothing is sent until the next summary. */
+    quiet_from: string;
+    /** No message on Saturdays and Sundays. */
+    business_days_only: boolean;
+    max_messages_per_day: number;
+    /** Task lines per section of a message; the rest is counted on one more line. */
+    max_lines_per_section: number;
   };
   senders: {
     linkedin_domains: string[];

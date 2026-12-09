@@ -18,6 +18,8 @@ export interface HubSpotRecord {
 export interface HubSpotApi {
   /** Records whose properties equal all the given values. */
   search(type: ObjectType, equals: Properties, properties: string[]): Promise<HubSpotRecord[]>;
+  /** Records by id; ids that no longer exist (deleted by hand) are left out. */
+  read(type: ObjectType, ids: string[], properties: string[]): Promise<HubSpotRecord[]>;
   create(type: ObjectType, properties: Properties, associations: Array<{ type: ObjectType; id: string }>): Promise<HubSpotRecord>;
   update(type: ObjectType, id: string, properties: Properties): Promise<HubSpotRecord>;
   /** Default (unlabelled) association between two existing records. */
@@ -47,8 +49,8 @@ export interface WriteLog {
   activities: Record<string, string>;
   /** company:<key>, contact:<key>, deal:<key> -> HubSpot id. */
   objects: Record<string, string>;
-  /** Open task per thread (deal, or contact when there is no deal). */
-  tasks: Record<string, { id: string; dueAt: string; priority: string }>;
+  /** Open task per thread (deal, or contact when there is no deal), with the due time and queue last written. */
+  tasks: Record<string, { id: string; dueAt: string; priority: string; queue: string }>;
   /** Associations already made: "deals:1>contacts:2". */
   associations: Record<string, true>;
 }
@@ -176,21 +178,32 @@ export class HubSpotWriter {
 
   private async task(t: NonNullable<WritePlan['task']>, links: Array<{ type: ObjectType; id: string }>): Promise<void> {
     const open = this.log.tasks[t.thread];
+    // The task as the CRM holds it now: the operator may have completed or deleted it.
+    const current = open ? (await this.api.read('tasks', [open.id], ['hs_task_status']))[0] : undefined;
     if (t.action === 'complete') {
-      if (open) await this.api.update('tasks', open.id, t.properties);
+      if (open && current && current.properties.hs_task_status !== 'COMPLETED') await this.api.update('tasks', open.id, t.properties);
       delete this.log.tasks[t.thread];
       return;
     }
-    if (!open) {
+    const written = { dueAt: t.dueAt, priority: t.properties.hs_task_priority, queue: t.queue };
+    if (!open || !current) {
       const id = (await this.api.create('tasks', t.properties, links)).id;
-      this.log.tasks[t.thread] = { id, dueAt: t.dueAt, priority: t.properties.hs_task_priority };
+      this.log.tasks[t.thread] = { id, ...written };
       return;
     }
-    // Same thread: one next action, rewritten by the latest event (and opened
-    // again if the operator had already completed it in the CRM).
-    await this.api.update('tasks', open.id, t.properties);
+    const waiting = current.properties.hs_task_status !== 'COMPLETED';
+    if (waiting && open.queue === t.queue && t.queue !== 'follow_up') {
+      // Another message while the first one still waits for an answer: the
+      // deadline of the first one stands, and so do the status and priority
+      // the operator may have set. Only the title and the notes change.
+      const { hs_task_subject, hs_task_body } = t.properties;
+      await this.api.update('tasks', open.id, { hs_task_subject, hs_task_body });
+    } else {
+      // A new next action (or a task the operator had completed, opened again).
+      await this.api.update('tasks', open.id, t.properties);
+      this.log.tasks[t.thread] = { id: open.id, ...written };
+    }
     for (const link of links) await this.link('tasks', open.id, link.type, link.id);
-    this.log.tasks[t.thread] = { id: open.id, dueAt: t.dueAt, priority: t.properties.hs_task_priority };
   }
 
   private async link(fromType: ObjectType, fromId: string, toType: ObjectType, toId: string): Promise<void> {
@@ -211,7 +224,8 @@ export class HttpHubSpot implements HubSpotApi {
     this.base = base;
   }
 
-  private async call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  /** One API call; waits and retries when HubSpot answers 429. `missing` is returned on 404 when given. */
+  private async call<T>(method: string, path: string, body?: unknown, missing?: T): Promise<T> {
     for (let attempt = 0; ; attempt++) {
       const response = await fetch(`${this.base}${path}`, {
         method,
@@ -222,6 +236,7 @@ export class HttpHubSpot implements HubSpotApi {
         await new Promise((resolve) => setTimeout(resolve, Number(response.headers.get('retry-after') ?? 1) * 1000));
         continue;
       }
+      if (response.status === 404 && missing !== undefined) return missing;
       if (!response.ok) throw new Error(`${method} ${path}: ${response.status} ${(await response.text()).slice(0, 300)}`);
       return (response.status === 204 ? undefined : await response.json()) as T;
     }
@@ -231,6 +246,17 @@ export class HttpHubSpot implements HubSpotApi {
     const filters = Object.entries(equals).map(([propertyName, value]) => ({ propertyName, operator: 'EQ', value }));
     const result = await this.call<{ results: HubSpotRecord[] }>('POST', `/crm/v3/objects/${type}/search`, { filterGroups: [{ filters }], properties, limit: 10 });
     return result.results;
+  }
+
+  async read(type: ObjectType, ids: string[], properties: string[]): Promise<HubSpotRecord[]> {
+    const records: HubSpotRecord[] = [];
+    // Batch reads take up to 100 ids; unknown ids come back as errors beside the results.
+    for (let i = 0; i < ids.length; i += 100) {
+      const inputs = ids.slice(i, i + 100).map((id) => ({ id }));
+      const result = await this.call<{ results: HubSpotRecord[] }>('POST', `/crm/v3/objects/${type}/batch/read`, { properties, inputs }, { results: [] });
+      records.push(...result.results);
+    }
+    return records;
   }
 
   create(type: ObjectType, properties: Properties, associations: Array<{ type: ObjectType; id: string }>): Promise<HubSpotRecord> {

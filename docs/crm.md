@@ -18,13 +18,21 @@ Custom properties: `ilr_engine_key` and `ilr_origin` on deals, `ilr_sequence_sta
 
 | Queue | Task due | Priority |
 |---|---|---|
-| `act_today` | 48 h after the event | high |
+| `act_today` | 2 business days after the event, same time | high |
 | `follow_up` | the due date, at the configured hour | medium |
-| `to_qualify` | 72 h after the event | low |
-| `decline` | 5 days after the event | low |
+| `to_qualify` | 3 business days after the event | low |
+| `decline` | 3 business days after the event | low |
 | `none` | no task; an opt-out or a clear no completes the open one | |
 
-When a new event arrives on a thread that already has a task, the same task is rewritten with the new next action and due time.
+An event received on a weekend counts from Monday at the configured hour.
+
+Each thread (a deal, or a contact when there is no deal) has one task, the next action. When a new event reaches a thread that already has one, the writer reads the task back first:
+
+- the same kind of wait (another message from someone who still waits for an answer): the first deadline stands, and so do the status and priority the operator may have set; only the title and the notes change;
+- a different next action, or a follow-up date: the task is rewritten with the new due time;
+- a task the operator completed or deleted in the CRM: the next action gets its own deadline again (the completed task is opened again, a deleted one is created again).
+
+The task title names the queue, the person and the company, and the role when the deal is a job opening, so that two openings with the same recruiter can be told apart.
 
 ## Stages
 
@@ -40,4 +48,4 @@ The chain proposes a stage; the writer reads the deal back first, because the op
 - The sequence status `active` is only written when a contact is created, so a stop set by hand in the CRM stays.
 - An event that fails half-way goes to the exception queue (`exceptions` in the write report) with the error. A retry reuses what was already written and completes the rest.
 
-The tests run the fixture set through the chain and the writer against an in-memory stand-in for HubSpot (`test/fake-hubspot.ts`), and check the requests the HTTP client builds.
+The tests run the fixture set through the chain and the writer against an in-memory stand-in for HubSpot (`src/memory-hubspot.ts`), and check the requests the HTTP client builds. Deadline alerts are described in [alerts.md](alerts.md).

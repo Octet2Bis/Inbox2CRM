@@ -1,13 +1,14 @@
-// In-memory stand-in for the HubSpot API, used by the tests. It keeps records
-// and links, counts calls, and can be told to fail a given call.
+// In-memory stand-in for the HubSpot API, used by the tests and the offline
+// alert preview. It keeps records and links, counts calls, and can be told to
+// fail a given call.
 
-import type { Properties } from '../src/crm.ts';
-import type { HubSpotApi, HubSpotRecord, ObjectType } from '../src/hubspot.ts';
+import type { Properties } from './crm.ts';
+import type { HubSpotApi, HubSpotRecord, ObjectType } from './hubspot.ts';
 
 const linkKey = (aType: string, aId: string, bType: string, bId: string) => `${aType}:${aId}>${bType}:${bId}`;
 
-export class FakeHubSpot implements HubSpotApi {
-  readonly calls = { search: 0, create: 0, update: 0, associate: 0 };
+export class MemoryHubSpot implements HubSpotApi {
+  readonly calls = { search: 0, read: 0, create: 0, update: 0, associate: 0 };
   /** Return true to make a call fail, e.g. (call, type) => call === 'create' && type === 'deals'. */
   failOn: ((call: string, type: ObjectType) => boolean) | null = null;
   private readonly tables = new Map<ObjectType, Map<string, Properties>>();
@@ -42,6 +43,13 @@ export class FakeHubSpot implements HubSpotApi {
     );
   }
 
+  async read(type: ObjectType, ids: string[], _properties: string[]): Promise<HubSpotRecord[]> {
+    this.calls.read++;
+    this.check('read', type);
+    const table = this.table(type);
+    return ids.filter((id) => table.has(id)).map((id) => ({ id, properties: { ...table.get(id) } }));
+  }
+
   async create(type: ObjectType, properties: Properties, associations: Array<{ type: ObjectType; id: string }>): Promise<HubSpotRecord> {
     this.calls.create++;
     this.check('create', type);
@@ -64,5 +72,10 @@ export class FakeHubSpot implements HubSpotApi {
     this.calls.associate++;
     this.check('associate', fromType);
     this.links.add(linkKey(fromType, fromId, toType, toId));
+  }
+
+  /** A record deleted by hand in the CRM. */
+  remove(type: ObjectType, id: string): void {
+    this.table(type).delete(id);
   }
 }
