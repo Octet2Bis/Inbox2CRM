@@ -1,0 +1,69 @@
+# n8n and its task runners on the VM, for the routing workflows.
+#
+# - The editor listens on the VM's 127.0.0.1 only. From the PC it is opened through an SSH
+#   tunnel (n8n-vm.ps1 -Action open); no port is opened to the internet.
+# - The two keys come from .env next to this file, written once by install-n8n.sh and never
+#   committed. Losing N8N_ENCRYPTION_KEY means losing the credentials saved in n8n.
+# - n8n and the runners image must carry the same version: change both tags together, then
+#   rerun the install.
+# - Limits leave most of the VM to the jobs that already run there.
+name: lead-routing
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+services:
+  n8n:
+    image: docker.io/n8nio/n8n:3.5.5
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5678:5678"
+    environment:
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?missing in .env}
+      N8N_RUNNERS_MODE: external
+      N8N_RUNNERS_AUTH_TOKEN: ${N8N_RUNNERS_AUTH_TOKEN:?missing in .env}
+      N8N_RUNNERS_BROKER_LISTEN_ADDRESS: 0.0.0.0
+      # Inside the container; the port above is published on the VM's 127.0.0.1 only.
+      # The default (::) fails where the container network has no IPv6.
+      N8N_LISTEN_ADDRESS: 0.0.0.0
+      N8N_HOST: localhost
+      N8N_PORT: "5678"
+      N8N_PROTOCOL: http
+      N8N_EDITOR_BASE_URL: http://localhost:5678
+      GENERIC_TIMEZONE: Europe/Paris
+      TZ: Europe/Paris
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_VERSION_NOTIFICATIONS_ENABLED: "false"
+      N8N_PERSONALIZATION_ENABLED: "false"
+      EXECUTIONS_DATA_PRUNE: "true"
+      EXECUTIONS_DATA_MAX_AGE: "336"
+      EXECUTIONS_DATA_PRUNE_MAX_COUNT: "10000"
+      NODE_OPTIONS: --max-old-space-size=1024
+    volumes:
+      - n8n-data:/home/node/.n8n
+    mem_limit: 1536m
+    cpus: 1.0
+    security_opt:
+      - no-new-privileges:true
+    logging: *logging
+
+  runners:
+    image: docker.io/n8nio/runners:3.5.5
+    restart: unless-stopped
+    depends_on:
+      - n8n
+    environment:
+      N8N_RUNNERS_TASK_BROKER_URI: http://n8n:5679
+      N8N_RUNNERS_AUTH_TOKEN: ${N8N_RUNNERS_AUTH_TOKEN:?missing in .env}
+      N8N_RUNNERS_AUTO_SHUTDOWN_TIMEOUT: "15"
+    mem_limit: 768m
+    cpus: 0.5
+    security_opt:
+      - no-new-privileges:true
+    logging: *logging
+
+volumes:
+  n8n-data:

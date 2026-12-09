@@ -12,6 +12,7 @@ Only fictional data is used in this repository.
 | Routing chain (TypeScript): read, clean, match duplicates, enrich, filter, queue, due date | done |
 | CRM write without duplicates (HubSpot), exception queue | written and checked against a simulated HubSpot; first run on a real account next |
 | Deadlines and alerts on Telegram: daily summary, new urgent task, task late | written and checked offline; first run with a real bot next |
+| n8n on the VM: Docker, editor reached through an SSH tunnel, the jobs already on the VM left as they are | install script written and run on a test machine ([docs/deploy.md](docs/deploy.md)); first run on the VM next |
 | n8n workflow calling the chain | to do |
 | Offline evaluation on two held-out sets (42 and 41 events), against a simple routing | done: results and the differences found in [docs/evaluation.md](docs/evaluation.md) |
 
@@ -42,8 +43,10 @@ npm test                 # check the fixture sets, the helpers, the replay, the 
 - `fixtures/`: the fictional world, the 100 cases and the generated files
 - `fixtures/holdout.ts`, `fixtures/holdout-2.ts` and their folders: the held-out cases, kept apart for the evaluation
 - `config/example.json`: demo settings (the real ones stay in `.local/`, never committed)
+- `deploy/vm/`: n8n on the VM (Compose file, install script for the VM, PowerShell script for the PC)
 - `docs/data-model.md`: queues, filters, due-date rules and fixture format
 - `docs/routing.md`: the routing rules, flags and missing fields
 - `docs/crm.md`: what is written to the CRM, and how duplicates are avoided
 - `docs/alerts.md`: the deadline alerts
 - `docs/evaluation.md`: how the held-out set was made, and the results
+- `docs/deploy.md`: how n8n is installed on the VM, and what was checked

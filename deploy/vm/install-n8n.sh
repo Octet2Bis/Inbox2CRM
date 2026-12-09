@@ -1,0 +1,204 @@
+#!/usr/bin/env bash
+# install-n8n.sh: install, check or stop n8n on the VM (Docker: n8n and its task runners).
+# Sent next to compose.yml and run by n8n-vm.ps1 from the PC; it can also be run by hand on the VM.
+#
+#   bash install-n8n.sh install   Docker if missing, then n8n. Rerun it after a change to compose.yml.
+#   bash install-n8n.sh check     n8n health, and the state of what else runs on the VM
+#   bash install-n8n.sh remove    stop n8n; its data stays in the Docker volume
+#
+# Nothing else on the VM is changed: no other folder, cron line, pm2 process or service, and no
+# port opened to the outside (n8n listens on 127.0.0.1). Package installs never restart services.
+set -euo pipefail
+
+ACTION="${1:-check}"
+DIR="$(cd "$(dirname "$0")" && pwd)"
+COMPOSE=(sudo -n docker compose --project-directory "$DIR" -f "$DIR/compose.yml")
+APT=(sudo -n env DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1 NEEDRESTART_MODE=l
+  apt-get -o DPkg::Lock::Timeout=300 -y -q)
+MIN_FREE_MB=5000
+VOLUME=lead-routing_n8n-data # project name (compose.yml) + volume name
+
+say() { printf '== %s\n' "$*"; }
+note() { printf -- '-- %s\n' "$*"; }
+die() { printf 'FAILED: %s\n' "$*"; exit 1; }
+
+ago() { # seconds -> short text
+  local s="$1"
+  if [ "$s" -lt 7200 ]; then echo "$((s / 60)) min ago"
+  elif [ "$s" -lt 172800 ]; then echo "$((s / 3600)) h ago"
+  else echo "$((s / 86400)) days ago"; fi
+}
+
+# Read-only picture of the VM, printed before and after the install: what already ran there must
+# still run afterwards.
+snapshot() {
+  note "load $(cut -d' ' -f1-3 /proc/loadavg)"
+  free -m | awk 'NR == 2 { printf "-- memory %s MB used of %s, %s MB available\n", $3, $2, $7 }'
+  df -Pm "$HOME" | awk 'NR == 2 { printf "-- disk %s MB free\n", $4 }'
+  if crontab -l >/dev/null 2>&1; then
+    crontab -l | grep -Ev '^[[:space:]]*(#|$)' | sed 's/^/-- cron /' || true
+  fi
+  if pgrep -f 'PM2.*God Daemon' >/dev/null 2>&1 && command -v pm2 >/dev/null 2>&1; then
+    pm2 jlist 2>/dev/null | python3 -c '
+import json, sys
+raw = sys.stdin.read()
+start = raw.find("[")
+for p in (json.loads(raw[start:]) if start >= 0 else []):
+    env = p.get("pm2_env", {})
+    print("-- pm2 %s %s, restarts %s" % (p.get("name"), env.get("status"), env.get("restart_time")))
+' 2>/dev/null || note "pm2 runs but its list could not be read"
+  fi
+  # The last write in each folder of the home directory: a job that stops writing shows here.
+  local now d last
+  now=$(date +%s)
+  for d in "$HOME"/*/; do
+    d="${d%/}"
+    [ "$d" = "$DIR" ] && continue
+    last=$(find "$d" -maxdepth 3 -type f -printf '%T@\n' 2>/dev/null | sort -n | tail -1 || true)
+    [ -n "$last" ] || continue
+    note "folder $(basename "$d") last write $(ago $((now - ${last%.*})))"
+  done
+  ps -eo rss=,comm= --sort=-rss | head -5 | awk '{ printf "-- process %s %d MB\n", $2, $1 / 1024 }' || true
+  local failed
+  failed=$(systemctl --failed --no-legend --plain 2>/dev/null | awk '{ print $1 }' | paste -sd ' ' - || true)
+  note "failed services: ${failed:-none}"
+}
+
+n8n_container() { "${COMPOSE[@]}" ps -q n8n 2>/dev/null || true; }
+
+preflight() {
+  sudo -n true 2>/dev/null || die "sudo asks for a password on this VM; this script needs sudo without one"
+  local free_mb
+  free_mb=$(df -Pm /var/lib | awk 'NR == 2 { print $4 }')
+  note "disk ${free_mb} MB free where Docker keeps its images (n8n and its runners take about 3 GB)"
+  [ "$free_mb" -ge "$MIN_FREE_MB" ] || die "less than $MIN_FREE_MB MB free on /var/lib"
+  if [ -n "$(ss -ltnH 'sport = :5678' 2>/dev/null || true)" ] && [ -z "$(n8n_container)" ]; then
+    die "another program already listens on port 5678"
+  fi
+}
+
+install_docker() {
+  if sudo -n docker compose version >/dev/null 2>&1; then
+    note "Docker $(sudo -n docker version --format '{{.Server.Version}}' 2>/dev/null || echo '?') already there"
+    return
+  fi
+  # shellcheck disable=SC1091
+  . /etc/os-release
+  [ "${ID:-}" = ubuntu ] || die "this script installs Docker on Ubuntu only (found ${PRETTY_NAME:-an unknown system})"
+  note "installing the Ubuntu packages docker.io and docker-compose-v2 (log: $DIR/apt.log)"
+  "${APT[@]}" update >"$DIR/apt.log" 2>&1 || { tail -5 "$DIR/apt.log"; die "apt-get update failed"; }
+  local packages=(docker.io docker-compose-v2)
+  command -v docker >/dev/null 2>&1 && packages=(docker-compose-v2)
+  "${APT[@]}" install --no-install-recommends "${packages[@]}" >>"$DIR/apt.log" 2>&1 ||
+    { tail -5 "$DIR/apt.log"; die "apt-get could not install ${packages[*]}"; }
+  sudo -n systemctl enable --now docker >/dev/null 2>&1 || true
+  sudo -n docker compose version >/dev/null 2>&1 || die "docker compose is still missing after the install"
+  note "Docker $(sudo -n docker version --format '{{.Server.Version}}' 2>/dev/null || echo '?') installed"
+}
+
+rand_hex() { head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n'; }
+
+write_keys() {
+  local env="$DIR/.env"
+  if [ -f "$env" ]; then
+    grep -q '^N8N_ENCRYPTION_KEY=.' "$env" && grep -q '^N8N_RUNNERS_AUTH_TOKEN=.' "$env" ||
+      die "$env lacks a key; fix it by hand rather than lose the credentials saved in n8n"
+    note ".env kept (n8n needs the same key to read the credentials it saved)"
+    return
+  fi
+  # No .env but n8n data from an earlier install: n8n only starts with the key that data was
+  # written with, which n8n also keeps in its settings file. Reuse it.
+  local key="" mountpoint
+  mountpoint=$(sudo -n docker volume inspect -f '{{.Mountpoint}}' "$VOLUME" 2>/dev/null || true)
+  if [ -n "$mountpoint" ] && sudo -n test -f "$mountpoint/config"; then
+    key=$(sudo -n cat "$mountpoint/config" | python3 -c 'import json, sys; print(json.load(sys.stdin).get("encryptionKey", ""))' 2>/dev/null || true)
+    [ -n "$key" ] || die "the n8n data of an earlier install has no readable key: restore $env, or delete the Docker volume $VOLUME to start empty"
+    note "n8n data from an earlier install found: its key is reused"
+  fi
+  [ -n "$key" ] || key=$(rand_hex)
+  (
+    umask 077
+    {
+      echo "# Written once by install-n8n.sh. Keep this file: without N8N_ENCRYPTION_KEY,"
+      echo "# n8n can no longer read the credentials it saved."
+      echo "N8N_ENCRYPTION_KEY=$key"
+      echo "N8N_RUNNERS_AUTH_TOKEN=$(rand_hex)"
+    } >"$env"
+  )
+  note ".env written: the n8n key and the runners key, readable by this user only"
+}
+
+wait_for_n8n() {
+  local i
+  for i in $(seq 1 60); do
+    curl -fsS --max-time 5 http://127.0.0.1:5678/healthz >/dev/null 2>&1 && return 0
+    sleep 5
+  done
+  "${COMPOSE[@]}" ps || true
+  "${COMPOSE[@]}" logs --tail 30 n8n || true
+  die "n8n did not answer on 127.0.0.1:5678 within 5 minutes"
+}
+
+show_n8n() {
+  local body
+  if body=$(curl -fsS --max-time 5 http://127.0.0.1:5678/healthz 2>/dev/null); then
+    note "n8n answers: $body"
+  else
+    note "n8n does not answer on 127.0.0.1:5678"
+  fi
+  ss -ltnH 'sport = :5678' 2>/dev/null | awk '{ print "-- listening on " $4 }' || true
+  if sudo -n docker version >/dev/null 2>&1; then
+    "${COMPOSE[@]}" ps || true
+    local ids
+    ids=$("${COMPOSE[@]}" ps -q 2>/dev/null | paste -sd ' ' - || true)
+    if [ -n "$ids" ]; then
+      # shellcheck disable=SC2086
+      sudo -n docker stats --no-stream --format '-- {{.Name}} cpu {{.CPUPerc}}, memory {{.MemUsage}}' $ids || true
+    fi
+  fi
+}
+
+case "$ACTION" in
+  install)
+    say "Before"
+    snapshot
+    say "Checks"
+    preflight
+    say "Docker"
+    install_docker
+    say "Keys"
+    write_keys
+    say "n8n $(awk '/image: .*n8nio\/n8n:/ { sub(/.*:/, "", $2); print $2 }' "$DIR/compose.yml") and its task runners"
+    # Images are downloaded only when missing (each tag is an exact version); one retry for a
+    # passing network or Docker Hub limit.
+    "${COMPOSE[@]}" up -d --quiet-pull --remove-orphans ||
+      { note "retrying in 30 s"; sleep 30; "${COMPOSE[@]}" up -d --quiet-pull --remove-orphans; } ||
+      die "docker compose could not download or start n8n (see the lines above)"
+    wait_for_n8n
+    show_n8n
+    say "After"
+    snapshot
+    say "end"
+    ;;
+  check)
+    say "n8n"
+    show_n8n
+    say "Rest of the VM"
+    snapshot
+    say "end"
+    ;;
+  remove)
+    say "Stopping n8n"
+    if sudo -n docker version >/dev/null 2>&1; then
+      "${COMPOSE[@]}" down
+      note "n8n stopped; its data stays in the Docker volume $VOLUME"
+    else
+      note "Docker is not running: nothing to stop"
+    fi
+    say "end"
+    ;;
+  *)
+    echo "usage: bash install-n8n.sh install|check|remove"
+    exit 2
+    ;;
+esac

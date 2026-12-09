@@ -1,0 +1,59 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+const read = (path: string) => readFileSync(root + path, 'utf8');
+const compose = read('deploy/vm/compose.yml');
+const install = read('deploy/vm/install-n8n.sh');
+
+test('n8n and its runners carry the same version', () => {
+  const n8n = compose.match(/image: docker\.io\/n8nio\/n8n:(\S+)/)?.[1];
+  const runners = compose.match(/image: docker\.io\/n8nio\/runners:(\S+)/)?.[1];
+  assert.ok(n8n, 'n8n image with an exact tag');
+  assert.match(n8n, /^\d+\.\d+\.\d+$/, 'an exact version, not latest');
+  assert.equal(runners, n8n);
+});
+
+test('the editor is published on the VM loopback only', () => {
+  const published = [...compose.matchAll(/^\s+- "([^"]*:\d+:\d+)"$/gm)].map((m) => m[1]);
+  assert.deepEqual(published, ['127.0.0.1:5678:5678']);
+});
+
+test('both keys are required from .env, never written in the file', () => {
+  for (const key of ['N8N_ENCRYPTION_KEY', 'N8N_RUNNERS_AUTH_TOKEN']) {
+    const lines = compose.split('\n').filter((l) => l.trim().startsWith(`${key}:`));
+    assert.ok(lines.length > 0, key);
+    for (const line of lines) assert.match(line, new RegExp(`\\$\\{${key}:\\?`), line.trim());
+  }
+});
+
+test('the install script names the data volume the way Compose does', () => {
+  const project = compose.match(/^name: (\S+)$/m)?.[1];
+  const volume = compose.match(/^volumes:\n {2}(\S+):$/m)?.[1];
+  assert.match(install, new RegExp(`^VOLUME=${project}_${volume}\\b`, 'm'));
+});
+
+test('the install script parses', { skip: spawnSync('bash', ['--version']).error !== undefined }, () => {
+  const result = spawnSync('bash', ['-n', root + 'deploy/vm/install-n8n.sh'], { encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+});
+
+test('deploy files are plain ASCII and hold no address other than loopback or any', () => {
+  // Windows PowerShell 5.1 reads a file without BOM as ANSI: ASCII keeps every message intact.
+  const files = readdirSync(root + 'deploy/vm').map((f) => `deploy/vm/${f}`).concat('docs/deploy.md');
+  for (const file of files) {
+    const text = read(file);
+    if (file.startsWith('deploy/')) assert.doesNotMatch(text, /[^\x00-\x7f]/, `${file} is ASCII`);
+    const addresses = [...text.matchAll(/\b\d{1,3}(?:\.\d{1,3}){3}\b/g)].map((m) => m[0]);
+    for (const address of addresses) assert.ok(['127.0.0.1', '0.0.0.0'].includes(address), `${file}: ${address}`);
+  }
+});
+
+test('shell and Compose files keep Unix line ends on a Windows checkout', () => {
+  const attributes = read('.gitattributes');
+  assert.match(attributes, /^\*\.sh text eol=lf$/m);
+  assert.match(attributes, /^\*\.yml text eol=lf$/m);
+});
