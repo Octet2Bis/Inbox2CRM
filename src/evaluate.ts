@@ -1,9 +1,10 @@
-// Offline evaluation on the held-out set (fixtures/holdout/), which was labelled
-// and committed before the chain was first run on it. The chain is compared with
-// a simple routing (src/baseline.ts); its agreement on the main set, which the
-// rules were written with, is shown for reference.
-//   node src/evaluate.ts           print the results (Markdown)
-//   node src/evaluate.ts --write   also put them in docs/evaluation.md, between the result markers
+// Offline evaluation on a held-out set (fixtures/holdout/, fixtures/holdout-2/),
+// labelled and committed before the chain was first run on it. The chain is
+// compared with a simple routing (src/baseline.ts); its agreement on the main
+// set, which the rules were written with, is shown for reference.
+//   node src/evaluate.ts --set holdout-2           print the results (Markdown)
+//   node src/evaluate.ts --set holdout-2 --write   also put them in docs/evaluation.md, between that set's markers
+// Without --set, the first held-out set is used.
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -23,10 +24,13 @@ export interface Evaluation {
   main: ReplayResult;
 }
 
-export function evaluate(config: Config = loadConfig(fileURLToPath(new URL('../config/example.json', import.meta.url)))): Evaluation {
-  const events = jsonl<InboundEvent>('holdout/events.jsonl');
-  const labels = jsonl<Label>('holdout/labels.jsonl');
-  const outbound = jsonl<OutboundMessage>('holdout/outbound.jsonl');
+export const SETS = ['holdout', 'holdout-2'] as const;
+export type HeldOutSet = (typeof SETS)[number];
+
+export function evaluate(config: Config = loadConfig(fileURLToPath(new URL('../config/example.json', import.meta.url))), set: HeldOutSet = 'holdout'): Evaluation {
+  const events = jsonl<InboundEvent>(`${set}/events.jsonl`);
+  const labels = jsonl<Label>(`${set}/labels.jsonl`);
+  const outbound = jsonl<OutboundMessage>(`${set}/outbound.jsonl`);
   const companies = JSON.parse(readFileSync(fixture('companies.json'), 'utf8')) as CompanyReference[];
   const chain = replay(events, labels, config, companies, outbound);
   const router = new BaselineRouter(config, companies, outbound);
@@ -120,12 +124,14 @@ export function report(e: Evaluation): string {
   return lines.join('\n');
 }
 
-const START = '<!-- results:start -->';
-const END = '<!-- results:end -->';
-
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const text = report(evaluate());
+  const asked = process.argv[process.argv.indexOf('--set') + 1];
+  const set: HeldOutSet = process.argv.includes('--set') ? (SETS.find((s) => s === asked) ?? SETS[0]) : SETS[0];
+  if (process.argv.includes('--set') && set !== asked) throw new Error(`unknown set ${asked}: ${SETS.join(', ')}`);
+  const text = report(evaluate(undefined, set));
   console.log(text);
+  const START = `<!-- results:${set}:start -->`;
+  const END = `<!-- results:${set}:end -->`;
   if (process.argv.includes('--write')) {
     const path = fileURLToPath(new URL('../docs/evaluation.md', import.meta.url));
     const doc = readFileSync(path, 'utf8');

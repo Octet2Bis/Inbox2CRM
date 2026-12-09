@@ -1,16 +1,16 @@
 # Offline evaluation
 
-The replay (`npm run replay`) shows that the chain follows the labels of the 100 events its rules were written with. It does not show how the rules do on messages they have never seen. This page measures that on a second set, kept apart.
+The replay (`npm run replay`) shows that the chain follows the labels of the 100 events its rules were written with. It does not show how the rules do on messages they have never seen. This page measures that on two sets kept apart, each written after the rules it measures were frozen.
 
-## How the held-out set was made
+## How the held-out sets were made
 
-- 42 fictional events in `fixtures/holdout.ts`, written after the routing rules were frozen (commit `19802f0`): recruiter emails in French and English, LinkedIn notification emails, answers to prospecting, quick entries from Telegram, mailings, a scam, forwards and repeats.
-- Each event was labelled by hand from [routing.md](routing.md) and [data-model.md](data-model.md), with the conventions of the main set.
-- The set has its own first prospecting emails (`fixtures/holdout/outbound.jsonl`), so that replies, the out-of-office and the bounce arrive while the sequences run.
-- Some cases have no equivalent in the main set: companies outside the reference list, an agency the chain does not know, an acknowledgement in English, signatures that hold a senior title, interview wording in other forms.
-- The labels were committed (`5ce9a24`) before the chain was run on them. The results below come from that first run; no rule and no label was changed after it.
+- Each set is fictional and labelled by hand from [routing.md](routing.md) and [data-model.md](data-model.md), with the conventions of the main set.
+- Each set has its own first prospecting emails, so that replies, out-of-office messages and bounces arrive while the sequences run.
+- Each set was committed before the chain was run on it. The results below come from that first run: no rule and no label changed between the commit and the run.
+- Set 1 (`fixtures/holdout.ts`, 42 events, commit `5ce9a24`) measures the rules of `19802f0`. Set 2 (`fixtures/holdout-2.ts`, 41 events, commit `cd8bbcf`) measures the rules of `e203cb7`, which fixed what set 1 found.
+- Both hold cases with no equivalent in the main set: companies outside the reference list, agencies the chain does not know, wordings in other forms, acknowledgements and opt-outs in English.
 
-The same person wrote the rules and the labels, so both follow the same reading of the documentation. With 42 events, one event moves a ratio a lot, so results are given as counts.
+The same person wrote the rules and the labels, so both follow the same reading of the documentation; set 2 was also written after reading the results of set 1. With about 40 events, one event moves a ratio a lot, so results are given as counts.
 
 ## Simple routing used for comparison
 
@@ -26,9 +26,9 @@ The same person wrote the rules and the labels, so both follow the same reading 
 
 It does not try to find the type, the missing fields, the flags or the earlier events of the same person.
 
-## Results
+## Set 1, rules of 19802f0
 
-<!-- results:start -->
+<!-- results:holdout:start -->
 Held-out set: 42 events.
 
 | Measure | Chain | Simple routing |
@@ -92,19 +92,104 @@ For reference, the chain on the main set (100 events, the rules were written wit
 | Field | type | queue | crm_write | company | contact | duplicate_of | due | missing | flags |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | Right | 100/100 | 100/100 | 100/100 | 100/100 | 100/100 | 100/100 | 100/100 | 100/100 | 100/100 |
-<!-- results:end -->
+<!-- results:holdout:end -->
 
-Run with `npm run evaluate`. Measured on the rules of commit `19802f0`.
+Run with `npm run evaluate`.
 
-## What the differences show
+What the differences showed:
 
 - **"UE" and "Union européenne" are not read as Europe.** The three messages from Lumen Atlas (h001, h015, h041) say "full remote (UE)" and "depuis l'Union européenne". The chain marks the place as missing and sends them to `to_qualify` instead of `act_today`: they reach a human, a day or two later than they should.
 - **"Après le" followed by a month is read as a day of the current month.** "Relancez-moi après le 15 janvier" (h023) gives 16 December, the day of the message, instead of 18 January.
-- **An agency outside the reference list is not recognised** when it writes "J'accompagne l'un de nos clients" (h010). The queue is right, `to_qualify`, for another reason: the chain asks for the place, the label asks for the client. The label counts a bare "full remote" as a known place; the rules do not say whether a region is needed in that case.
+- **An agency outside the reference list is not recognised** when it writes "J'accompagne l'un de nos clients" (h010). The queue is right, `to_qualify`, for another reason: the chain asks for the place, the label asks for the client.
 - **Interview wording seen only in other forms is missed:** a slot written "jeudi 7 janvier à 14h" (h016), and a booking link introduced by "pick a slot here" (h017). The queue is right; the flag that tells the operator what to do is missing.
 
-Against the simple routing, the chain keeps the "answer today" queue to the events that belong there, finds the declines and files events under the right company and contact. The simple routing sends more of the events labelled "answer today" to that queue, inside a queue that also holds declines, opt-outs and acknowledgements.
+These four were fixed after the measure, in `e203cb7`. The rule for a remote job with no region is now written in [routing.md](routing.md): the place is asked for unless the company is a European company of the reference list. That is what the chain did for h010, where the label counted a bare "full remote" as a known place.
 
-## After this measure
+## Set 2, rules of e203cb7
 
-These differences are not fixed in the commit that measured them. Once the rules change because of them, this set no longer counts as unseen, and a new held-out set is needed to measure the change.
+<!-- results:holdout-2:start -->
+Held-out set: 41 events.
+
+| Measure | Chain | Simple routing |
+|---|---:|---:|
+| Queue right | 39/41 | 21/41 |
+| "Answer today" events that reach that queue | 15/15 | 14/15 |
+| Events in "answer today" that belong there | 15/16 | 14/28 |
+| Declines found | 5/5 | 0/5 |
+| Events declined that should not be | 0 | 0 |
+| Sequence stops found | 7/7 | 6/7 |
+| Sequence stops that should not be | 0 | 1 |
+| Opt-outs put on the suppression list | 1/1 | 0/1 |
+| Events kept out of the CRM, as labelled | 7/7 | 4/7 |
+| Events written to the CRM, as labelled | 33/34 | 31/34 |
+| Company right | 38/41 | 31/41 |
+| Contact right | 40/41 | 31/41 |
+| Follow-up date right | 6/7 | 0/7 |
+| Type right | 39/41 | not attempted |
+| Missing fields right | 40/41 | not attempted |
+| Flags right (all of them) | 37/41 | not attempted |
+| Earlier event of the same contact right | 41/41 | not attempted |
+
+Queues chosen by the chain:
+
+| Label \ decision | act_today | follow_up | to_qualify | decline | none |
+|---|---:|---:|---:|---:|---:|
+| act_today | 15 | 0 | 0 | 0 | 0 |
+| follow_up | 0 | 6 | 0 | 0 | 1 |
+| to_qualify | 0 | 0 | 6 | 0 | 0 |
+| decline | 0 | 0 | 0 | 5 | 0 |
+| none | 1 | 0 | 0 | 0 | 7 |
+
+Queues chosen by the simple routing:
+
+| Label \ decision | act_today | follow_up | to_qualify | decline | none |
+|---|---:|---:|---:|---:|---:|
+| act_today | 14 | 1 | 0 | 0 | 0 |
+| follow_up | 1 | 3 | 0 | 0 | 3 |
+| to_qualify | 4 | 1 | 0 | 0 | 1 |
+| decline | 5 | 0 | 0 | 0 | 0 |
+| none | 4 | 0 | 0 | 0 | 4 |
+
+Every difference between the chain and the labels:
+
+| Event | Field | Label | Chain |
+|---|---|---|---|
+| g020 | company | (none) | name:quietfield |
+| g033 | company | quietfield.example | name:quietfield |
+| g039 | type | application_ack | noise |
+| g039 | queue | follow_up | none |
+| g039 | crm_write | true | false |
+| g039 | company | pixelforge.example | (none) |
+| g039 | due | 2027-01-20 | (none) |
+| g039 | flags | application_ack | (none) |
+| g013 | flags | gbp_salary | (none) |
+| g027 | type | prospect_reply_negative | prospect_reply_positive |
+| g027 | queue | none | act_today |
+| g027 | flags | stop_sequence, closed_lost | stop_sequence |
+| g015 | flags | recruiter_follow_up, interview_invite | (none) |
+| g031 | contact | (none) | accueil-fennec-pay |
+| g031 | missing | contact_name | (none) |
+
+For reference, the chain on the main set (100 events, the rules were written with them in view):
+
+| Field | type | queue | crm_write | company | contact | duplicate_of | due | missing | flags |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Right | 100/100 | 100/100 | 100/100 | 100/100 | 100/100 | 100/100 | 100/100 | 100/100 | 100/100 |
+<!-- results:holdout-2:end -->
+
+Run with `npm run evaluate -- --set holdout-2`.
+
+What the differences show:
+
+- **A "no" worded without the usual phrases is read as a yes.** "Ce n'est pas un besoin chez nous" (g027) goes to `act_today` instead of closing the opportunity. The sequence still stops; the operator finds a "no" among the replies to answer.
+- **An acknowledgement worded "Thanks for applying… will reply within two weeks" is dropped as noise** (g039): no follow-up task, where the label expects one on 20 January.
+- **"Je me permets de revenir vers vous" with a dated slot is seen neither as a follow-up nor as an invitation** (g015). The queue is right; the flags that say what to do are missing.
+- **A salary written "£52,000" is not read** (g013). The salary counts as unknown, which keeps the event, but the flag for a salary in pounds is missing.
+- **A company known only by its name gets a key made from that name** (g020, g033). Before its domain is seen, the label expects no company; after its domain was seen in another message (g005), the chain does not connect the name to it.
+- **A reply from a reception address ("accueil@") is filed under a contact named after the address** (g031), instead of asking for the person's name.
+
+Against the simple routing, the picture is close to set 1: the chain's "answer today" queue holds the events that belong there but one (g027), it finds the declines, the opt-out and the sequence stops, and files most events under the right company and contact.
+
+## After these measures
+
+The differences found on set 2 are not fixed in the commit that measured them. Fixing them makes set 2 a seen set, and a new held-out set is needed to measure the fixes.

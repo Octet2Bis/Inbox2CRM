@@ -27,12 +27,14 @@ test('the simple routing follows its seven rules', () => {
   assert.deepEqual([note.queue, note.due, note.company], ['follow_up', '2026-12-07', null]);
 });
 
-test('the evaluation reads the held-out set and reports both routings', () => {
-  const result = evaluate(config);
-  assert.equal(result.labels.length, 42);
-  assert.equal(result.chain.decisions.length, 42);
-  assert.equal(result.baseline.decisions.length, 42);
-  const text = report(result);
-  assert.match(text, /\| Queue right \| \d+\/42 \| \d+\/42 \|/);
-  assert.match(text, /\| Type right \| \d+\/42 \| not attempted \|/);
+test('the evaluation reads each held-out set and reports both routings', () => {
+  for (const [set, size] of [['holdout', 42], ['holdout-2', 41]] as const) {
+    const result = evaluate(config, set);
+    assert.equal(result.labels.length, size);
+    assert.equal(result.chain.decisions.length, size);
+    assert.equal(result.baseline.decisions.length, size);
+    const text = report(result);
+    assert.match(text, new RegExp(`\\| Queue right \\| \\d+/${size} \\| \\d+/${size} \\|`));
+    assert.match(text, new RegExp(`\\| Type right \\| \\d+/${size} \\| not attempted \\|`));
+  }
 });

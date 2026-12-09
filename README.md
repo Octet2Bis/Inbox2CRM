@@ -13,16 +13,16 @@ Only fictional data is used in this repository.
 | CRM write without duplicates (HubSpot), exception queue | written and checked against a simulated HubSpot; first run on a real account next |
 | Deadlines and alerts on Telegram: daily summary, new urgent task, task late | written and checked offline; first run with a real bot next |
 | n8n workflow calling the chain | to do |
-| Offline evaluation on 42 held-out events, against a simple routing | done: results and the differences found in [docs/evaluation.md](docs/evaluation.md) |
+| Offline evaluation on two held-out sets (42 and 41 events), against a simple routing | done: results and the differences found in [docs/evaluation.md](docs/evaluation.md) |
 
 ## Run
 
 Requires Node 22.18 or later (TypeScript runs without a build step).
 
 ```sh
-node fixtures/build.ts   # rebuild the fixture files from fixtures/cases.ts and fixtures/holdout.ts
+node fixtures/build.ts   # rebuild the fixture files from fixtures/cases.ts and the held-out sets
 npm run replay           # run the chain on the fixtures and compare with the labels
-npm run evaluate         # run the chain and a simple routing on the held-out set
+npm run evaluate         # run the chain and a simple routing on the first held-out set (-- --set holdout-2 for the second)
 npm run alerts:preview   # print the alerts the fictional events would send
 npm test                 # check the fixture sets, the helpers, the replay, the CRM writer, the alerts and the evaluation
 ```
@@ -40,7 +40,7 @@ npm test                 # check the fixture sets, the helpers, the replay, the 
 - `src/alerts.ts`, `src/watch.ts`, `src/telegram.ts`: what to tell the operator and when, one watch pass, the Telegram client
 - `src/preview-alerts.ts`: offline preview of the alerts on the fixtures
 - `fixtures/`: the fictional world, the 100 cases and the generated files
-- `fixtures/holdout.ts`, `fixtures/holdout/`: the 42 held-out cases, kept apart for the evaluation
+- `fixtures/holdout.ts`, `fixtures/holdout-2.ts` and their folders: the held-out cases, kept apart for the evaluation
 - `config/example.json`: demo settings (the real ones stay in `.local/`, never committed)
 - `docs/data-model.md`: queues, filters, due-date rules and fixture format
 - `docs/routing.md`: the routing rules, flags and missing fields
