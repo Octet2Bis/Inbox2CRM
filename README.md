@@ -9,10 +9,10 @@ Only fictional data is used in this repository.
 | Step | State |
 |---|---|
 | Data model and 100 labelled fictional events | done |
-| Routing chain (n8n): read, clean, match duplicates, enrich, score, queue | next |
-| CRM write without duplicates, exception queue | to do |
-| Deadlines and reminders | to do |
-| Offline evaluation on the fictional set | to do |
+| Routing chain (TypeScript): read, clean, match duplicates, enrich, filter, queue, due date | done |
+| CRM write without duplicates (HubSpot), exception queue | next |
+| n8n workflow calling the chain, deadlines and reminders | to do |
+| Offline evaluation on a separate set of events | to do |
 
 ## Run
 
@@ -20,12 +20,18 @@ Requires Node 22.18 or later (TypeScript runs without a build step).
 
 ```sh
 node fixtures/build.ts   # rebuild the fixture files from fixtures/cases.ts
-npm test                 # check the fixture set
+npm run replay           # run the chain on the fixtures and compare with the labels
+npm test                 # check the fixture set, the helpers and the replay
 ```
 
 ## Layout
 
 - `src/model.ts`: types for events, labels and CRM records
+- `src/route.ts`: the routing chain, one decision per event
+- `src/extract.ts`, `src/dates.ts`, `src/companies.ts`, `src/text.ts`: reading facts, dates and companies out of text
+- `src/memory.ts`: what the chain remembers between events
+- `src/replay.ts`: offline replay against the labels
 - `fixtures/`: the fictional world, the 100 cases and the generated files
 - `config/example.json`: demo settings (the real ones stay in `.local/`, never committed)
 - `docs/data-model.md`: queues, filters, due-date rules and fixture format
+- `docs/routing.md`: the routing rules, flags and missing fields

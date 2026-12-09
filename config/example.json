@@ -11,7 +11,8 @@
     "salary_floor_eur": 40000,
     "unknown_salary": "keep",
     "titles_needing_review": ["senior", "staff", "principal", "head of", "director", "vp"],
-    "blocked_right_to_work": ["uk_only"]
+    "blocked_right_to_work": ["uk_only"],
+    "salary_fx_to_eur": { "EUR": 1, "GBP": 1.15, "USD": 0.9 }
   },
   "queues": {
     "act_today": { "label": "Répondre aujourd'hui", "sla_hours": 48 },
@@ -22,7 +23,9 @@
   "follow_up_days": {
     "quick_entry_business_days": 1,
     "linkedin_invite_sent_business_days": 3,
-    "linkedin_invite_accepted_business_days": 2
+    "linkedin_invite_accepted_business_days": 2,
+    "linkedin_message_sent_days": 4,
+    "no_date_business_days": 5
   },
   "sequence": {
     "steps_days": [0, 4, 9],

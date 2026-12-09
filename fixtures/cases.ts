@@ -146,7 +146,7 @@ export const CASES: Case[] = [
   },
   {
     event: email('e008', at('2026-12-02', '10:10'), ['Chloé Bernard', 'chloe.bernard@verdane.example'], 'Chargé·e Growth – Paris (hybride)', 'Bonjour,\n\nVerdane Studio recrute un·e Chargé·e Growth en CDI, à Paris 11e, avec 2 jours de télétravail par semaine. 42 à 46 k€.\nAuriez-vous un moment pour en discuter ?\n\nChloé Bernard\nTalent Acquisition, Verdane Studio'),
-    expected: expect('recruiter_approach', 'act_today', 'Hybrid in Île-de-France is accepted; salary above the floor.', { company: 'verdane.example', contact: 'chloe-bernard' }),
+    expected: expect('recruiter_approach', 'act_today', 'Hybrid in Île-de-France is accepted; salary above the floor. The company is also being prospected.', { company: 'verdane.example', contact: 'chloe-bernard', flags: ['prospect_company'] }),
   },
   {
     event: email('e009', at('2026-12-02', '11:45'), ['Maxime Girard', 'maxime@quillon.example'], 'Votre profil – Quillon', 'Bonjour,\n\nJe suis le fondateur de Quillon. Nous cherchons quelqu’un pour monter notre RevOps, en full remote depuis la France. 38 k€ + BSPCE.\nÇa vous dirait d’en parler ?\n\nMaxime Girard\nCEO, Quillon'),
@@ -170,7 +170,7 @@ export const CASES: Case[] = [
   },
   {
     event: email('e014', at('2026-12-03', '11:15'), ['Recrutement Sablier', 'jobs@sablier.example'], 'Offre CRM & Lifecycle Manager – Sablier', 'Bonjour,\n\nVotre profil correspond à notre offre CRM & Lifecycle Manager (Paris, hybride).\nPour postuler, rendez-vous sur notre page carrières.\n\nL’équipe recrutement de Sablier'),
-    expected: expect('recruiter_approach', 'to_qualify', 'Generic company address with no person behind it.', { company: 'sablier.example', missing: ['contact_name'], flags: ['generic_sender'] }),
+    expected: expect('recruiter_approach', 'to_qualify', 'Generic company address with no person behind it.', { company: 'sablier.example', missing: ['contact_name', 'salary'], flags: ['generic_sender'] }),
   },
   {
     event: email('e015', at('2026-12-03', '14:40'), ['Hugo Lefèvre', 'hugo@brindle-labs.example'], 'Échange suite à votre discussion avec Camille', 'Bonjour,\n\nCamille m’a transmis votre profil. Je suis Head of Growth chez Brindle Labs et c’est moi qui pilote ce recrutement.\nOn cale 30 minutes la semaine prochaine ?\n\nHugo Lefèvre\nHead of Growth, Brindle Labs'),
@@ -214,7 +214,7 @@ export const CASES: Case[] = [
   },
   {
     event: linkedin('e024', at('2026-12-02', '13:00'), 'message', 'Marion Petitjean', 'Talent Acquisition Manager chez Amberlane', 'Bonjour, nous ouvrons un poste de Growth Marketing Manager en full remote (Belgique ou France). Seriez-vous intéressé·e ?'),
-    expected: expect('linkedin_message', 'act_today', 'New recruiter at a company already in prospecting; the answer goes through LinkedIn, by hand.', { company: 'amberlane.example', contact: 'marion-petitjean', missing: ['email'], flags: ['linkedin'] }),
+    expected: expect('linkedin_message', 'act_today', 'New recruiter at a company already in prospecting; the answer goes through LinkedIn, by hand.', { company: 'amberlane.example', contact: 'marion-petitjean', missing: ['email'], flags: ['linkedin', 'prospect_company'] }),
   },
   {
     event: linkedin('e025', at('2026-12-02', '18:00'), 'accepted', 'Hugo Lefèvre', 'Head of Growth chez Brindle Labs'),
@@ -429,7 +429,7 @@ export const CASES: Case[] = [
   },
   {
     event: telegram('e078', at('2026-12-11', '10:00'), '/contact Jonas Weber — a accepté l’invitation LinkedIn'),
-    expected: expect('quick_entry', 'follow_up', 'Invitation accepted: first LinkedIn message within two business days.', { company: 'hartwell.example', contact: 'jonas-weber', missing: ['email'], flags: ['linkedin', 'no_cold_email_country', 'linkedin_only'], due: '2026-12-15' }),
+    expected: expect('quick_entry', 'follow_up', 'Invitation accepted: first LinkedIn message within two business days.', { company: 'hartwell.example', contact: 'jonas-weber', missing: ['email'], flags: ['linkedin_invite_accepted', 'no_cold_email_country', 'linkedin_only'], due: '2026-12-15' }),
   },
   {
     event: telegram('e079', at('2026-12-11', '18:00'), '/contact Thomas Petit — RDV fait, il veut une démo en février'),
@@ -459,7 +459,7 @@ export const CASES: Case[] = [
   // -------------------------------------------------------------------------
   {
     event: email('e091', at('2026-12-02', '12:30'), [OPERATOR.name, OPERATOR.email], 'TR: Opportunité CRM Manager', '-------- Message transféré --------\nDe : Chloé Bernard <chloe.bernard@verdane.example>\nDate : mer. 2 déc. 2026 à 12:10\nObjet : Opportunité CRM Manager\n\nBonjour,\n\nEn complément du poste Growth, nous ouvrons aussi un poste de CRM Manager (Paris, hybride, 45 k€). Lequel vous intéresse le plus ?\n\nChloé Bernard\nTalent Acquisition, Verdane Studio'),
-    expected: expect('recruiter_approach', 'act_today', 'Forwarded by the operator: the real sender is inside the body.', { company: 'verdane.example', contact: 'chloe-bernard', flags: ['forwarded'] }),
+    expected: expect('recruiter_approach', 'act_today', 'Forwarded by the operator: the real sender is inside the body.', { company: 'verdane.example', contact: 'chloe-bernard', flags: ['forwarded', 'prospect_company'] }),
   },
   {
     event: email('e092', at('2026-12-03', '13:00'), [OPERATOR.name, OPERATOR.email], 'Fwd: GTM Engineer – remote Europe', '---------- Forwarded message ---------\nFrom: Ingrid Solberg <ingrid@nordlys.example>\nDate: Wed, Dec 2, 2026 at 8:55 AM\nSubject: GTM Engineer – remote Europe\n\nHello,\n\nNordlys Analytics is building its first GTM engineering team. The role is remote across Europe, €52k–60k, three interview steps.\nAre you open to a first conversation?\n\nIngrid Solberg\nTalent Lead, Nordlys Analytics'),
@@ -467,7 +467,7 @@ export const CASES: Case[] = [
   },
   {
     event: email('e093', at('2026-12-04', '16:00'), ['Fabien Roche', 'fabien.roche@quillon.example'], 'Fiche de poste', '', {}, ['fiche-de-poste.pdf']),
-    expected: expect('recruiter_approach', 'to_qualify', 'Empty body with an attachment: the chain does not open attachments.', { company: 'quillon.example', contact: 'fabien-roche', missing: ['role', 'location', 'salary'], flags: ['attachment_only'] }),
+    expected: expect('recruiter_approach', 'to_qualify', 'Empty body with an attachment: the chain does not open attachments.', { company: 'quillon.example', contact: 'fabien-roche', missing: ['role', 'location', 'salary'], flags: ['attachment_only', 'company_known_full_remote', 'company_previously_declined', 'prospect_company'] }),
   },
   {
     event: email('e094', at('2026-12-07', '11:00'), ['Ravi Patel', 'ravi.patel@halden-rec.example'], 'Revenue Operations Specialist – remote (EMEA)', 'Hi,\n\nI’m recruiting a Revenue Operations Specialist for Pixelforge. Fully remote across EMEA, £48k.\nWould you like the full brief?\n\nRavi Patel\nConsultant, Halden Recruitment'),
@@ -475,11 +475,11 @@ export const CASES: Case[] = [
   },
   {
     event: email('e095', at('2026-12-07', '10:00'), ['Camille Rousseau', 'camille.rousseau@brindle.example'], 'Entretien RH confirmé', 'Bonjour,\n\nNous devenons Brindle : voici ma nouvelle adresse. Je vous confirme l’entretien RH du lundi 14 décembre à 10 h. Merci de me confirmer votre présence.\n\nCamille Rousseau\nTalent Partner, Brindle (ex-Brindle Labs)'),
-    expected: expect('recruiter_approach', 'act_today', 'Same person after a rebrand: new domain, same company.', { company: 'brindle-labs.example', contact: 'camille-rousseau', flags: ['domain_alias'] }),
+    expected: expect('recruiter_approach', 'act_today', 'Same person after a rebrand: new domain, same company. Interview slot to confirm.', { company: 'brindle-labs.example', contact: 'camille-rousseau', flags: ['domain_alias', 'interview_invite'] }),
   },
   {
     event: email('e096', at('2026-12-08', '14:00'), ['Mathis Lopez', 'mathis.lopez@juniperco.example'], 'Poste Growth Ops chez Juniper & Co', 'Bonjour,\n\nNous recrutons un·e Growth Ops en CDI, 45 k€, démarrage en janvier. Seriez-vous intéressé·e ?\n\nMathis Lopez\nHead of Ops, Juniper & Co'),
-    expected: expect('recruiter_approach', 'to_qualify', 'No location in the message; the company is known as full remote, but that does not prove the role is.', { company: 'juniperco.example', contact: 'mathis-lopez', missing: ['location'], flags: ['company_known_full_remote'] }),
+    expected: expect('recruiter_approach', 'to_qualify', 'No location in the message; the company is known as full remote, but that does not prove the role is.', { company: 'juniperco.example', contact: 'mathis-lopez', missing: ['location'], flags: ['company_known_full_remote', 'prospect_company'] }),
   },
   {
     event: email('e097', at('2026-12-09', '11:00'), ['Julie Masson', 'julie.masson@seraph.example'], 'Poste RevOps Manager chez Seraph', 'Bonjour,\n\nThomas m’a parlé de vous. Nous ouvrons un poste de RevOps Manager en full remote depuis la France, 50 k€. Seriez-vous intéressé·e ?\n\nJulie Masson\nHead of RevOps, Seraph Systems'),

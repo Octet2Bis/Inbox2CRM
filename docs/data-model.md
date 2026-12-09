@@ -37,7 +37,7 @@ The queue says what the operator has to do next with an event.
 | `decline` | Does not pass the filters; a polite answer is enough | 5 days |
 | `none` | No action: noise, opt-out, exact repeat, enrichment only | none |
 
-Deadlines and filters are set in `config/example.json` for the demo. The operator's real settings live in `.local/config.json`, which is never committed.
+The rules that pick the queue are listed in [routing.md](routing.md). Deadlines and filters are set in `config/example.json` for the demo. The operator's real settings live in `.local/config.json`, which is never committed.
 
 ## Filters used by the labels
 
@@ -67,6 +67,7 @@ All dates are in Europe/Paris. A due date that falls on a weekend moves to the n
 | LinkedIn invitation sent | 3 business days later |
 | LinkedIn invitation accepted | 2 business days later |
 | LinkedIn message sent | J+4 |
+| acknowledgement or out-of-office reply with no date | 5 business days |
 
 ## Fixtures
 
