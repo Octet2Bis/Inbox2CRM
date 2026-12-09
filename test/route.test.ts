@@ -103,3 +103,31 @@ test('replay of the fixture set matches every label', () => {
   const { differences } = replayFixtures(config);
   assert.deepEqual(differences, []);
 });
+
+test('"après le" with a month, and other ways to name Europe', () => {
+  const wed = day('2026-12-16');
+  assert.equal(formatDay(dueFromText('Recontactez-moi après le 3 mars', wed)!), '2027-03-04');
+  assert.equal(formatDay(dueFromText('Please follow up after the 8th of January', wed)!), '2027-01-11');
+  assert.equal(formatDay(dueFromText('after February 2 works for us', wed)!), '2027-02-03');
+  assert.equal(formatDay(dueFromText('relancez-moi après le 10', wed)!), '2027-01-11', 'a day already past this month is next month');
+  for (const wording of ['100 % télétravail, depuis un pays de l’UE', 'remote anywhere in the European Union', 'Remote (EEA)']) {
+    assert.equal(jobFacts({ subject: 'CRM Manager', body: wording }, config, directory).remoteScope, 'europe', wording);
+  }
+  assert.equal(jobFacts({ subject: 'CRM Manager', body: 'full remote' }, config, directory).remoteScope, 'unspecified');
+});
+
+test('an agency outside the reference list, and other interview wording', () => {
+  const router = new Router(config, companies, outbound);
+  const agency = router.route(email('w1', ['Inès Caradec', 'ines@talentbridge.example'], 'Lifecycle Manager',
+    'Bonjour,\n\nPour le compte de l’un de nos clients, nous cherchons un·e Lifecycle Manager à Paris, 2 jours de télétravail, 50 k€.\n\nInès'));
+  assert.ok(agency.flags.includes('agency'));
+  assert.deepEqual([agency.queue, agency.missing], ['to_qualify', ['hiring_company']]);
+
+  const invite = router.route(email('w2', ['Inès Caradec', 'ines@talentbridge.example'], 'Re: Lifecycle Manager',
+    'Le client propose un entretien le mardi 12 janvier à 10h30, cela vous convient-il ?'));
+  assert.ok(invite.flags.includes('interview_invite'));
+
+  const booking = router.route(email('w3', ['Inès Caradec', 'ines@talentbridge.example'], 'Re: Lifecycle Manager',
+    'Choisissez un créneau qui vous arrange : https://meet.talentbridge.example/ines'));
+  assert.ok(booking.flags.includes('interview_scheduling'));
+});

@@ -102,11 +102,19 @@ export function dueFromText(text: string, from: Day): Day | null {
   const t = fold(text);
   const month = monthMentioned(t);
 
-  const after = /\bapres le (\d{1,2})\b/.exec(t);
+  const after = new RegExp(`\\b(?:apres le|after the) (\\d{1,2})(?:er|st|nd|rd|th)?(?:\\s+(?:of\\s+)?(${MONTH_NAMES}))?\\b`).exec(t)
+    ?? new RegExp(`\\bafter (${MONTH_NAMES}) (\\d{1,2})(?:st|nd|rd|th)?\\b`).exec(t);
   if (after) {
-    const day = Number(after[1]) + 1;
-    const date = month ? nextOccurrence(from, month, day) : nextOccurrence(from, from.m, day);
-    return onBusinessDay(date);
+    const english = Number.isNaN(Number(after[1]));
+    const dayOfMonth = Number(english ? after[2] : after[1]);
+    const named = english ? MONTHS[after[1]] : after[2] ? MONTHS[after[2]] : month;
+    let date: Day;
+    if (named) date = nextOccurrence(from, named, dayOfMonth);
+    else {
+      date = { y: from.y, m: from.m, d: dayOfMonth };
+      if (compareDays(date, from) < 0) date = from.m === 12 ? { y: from.y + 1, m: 1, d: dayOfMonth } : { y: from.y, m: from.m + 1, d: dayOfMonth };
+    }
+    return onBusinessDay(addDays(date, 1));
   }
 
   const explicit = explicitDate(t, from);

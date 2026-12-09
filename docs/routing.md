@@ -20,6 +20,10 @@ No model is called. Every rule is a pattern or a lookup, so each decision can be
 
 Facts read from the subject and the body (signature removed): role, work mode (remote, hybrid, on site, with the number of days on site), city, salary (top of the range, converted to euros with the rates in the configuration) and, for an agency, the client it names.
 
+A remote job is placed in Europe when the text names a configured region, a European country, or the EU in another form ("UE", "Union européenne", "European Union", EEA). With no region at all, the place counts as known only when the company is a European company of the reference list; otherwise it is asked for.
+
+A sender is an agency when the reference list says so, or, for a company outside it, when the message says it recruits for a client ("l'un de nos clients", "my client").
+
 The event is attached to an existing opportunity when it is in the same thread (`In-Reply-To`, or a `Re:` subject), when it comes from the person who opened it, or when it comes from someone else at a company with an open opportunity. A different role is a new opportunity. The facts of a follow-up are merged into the opportunity, and the filters run again on the merged facts: a recruiter who writes again about a declined role is declined again, unless the new message changes the reason.
 
 Filters come first; the first one that fails declines the event:
@@ -80,13 +84,13 @@ A company in a country listed in `no_cold_email_countries` gets `no_cold_email_c
 | `invalid_email` | the address bounced |
 | `third_party_reply` | someone else answered for the prospect |
 | `application_ack` | automatic acknowledgement of an application |
-| `agency` | the sender works for a recruitment agency |
+| `agency` | the sender works for a recruitment agency (reference list, or a company outside it that recruits for a client) |
 | `hiring_company:<company>` | the client an agency names |
 | `same_opportunity_as:<event>` | another person writes about an opportunity already open |
 | `hiring_manager` | another person at the company writes about its open role |
 | `recruiter_follow_up` | the recruiter writes again ("je me permets de vous relancer") |
-| `interview_invite` | a dated slot to confirm |
-| `interview_scheduling` | a booking link |
+| `interview_invite` | a dated slot with a time, to confirm or named as an interview |
+| `interview_scheduling` | a booking link, or a link offered to pick a slot |
 | `gbp_salary` | salary stated in pounds, converted with the configured rate |
 | `prospect_company` | a new opening at a company being prospected (first email sent, no final answer) |
 | `company_previously_declined` | a new opening at a company where an earlier one was declined |

@@ -87,6 +87,8 @@ const EUROPEAN_COUNTRIES = [
   'royaume-uni',
 ];
 
+/** Europe named without a configured region word: "UE", "Union européenne", "European Union", EEA. */
+const EUROPE_WORDING = /\bue\b|\bunion europeenne\b|\beuropean union\b|\bespace economique europeen\b|\beee\b|\beea\b/;
 const US_ONLY = /\b(us[- ]based|us only|us residents?|us remote|united states only|usa only)\b|\(remote\s*[–-]\s*us\)|\bremote\s*[–-]\s*us\b/;
 const UK_RIGHT_TO_WORK = /\bright to work in the uk\b|\buk right to work\b|\bdroit de travailler au royaume-uni\b|\buk work permit\b/;
 
@@ -214,7 +216,7 @@ export function jobFacts(input: FactsInput, config: Config, companies: CompanyDi
 
   let remoteScope: RemoteScope | null = null;
   if (mode === 'remote') {
-    const europe = regionPattern(config.filters.remote_regions).test(t) || EUROPEAN_COUNTRIES.some((c) => new RegExp(`\\b${c}\\b`).test(t));
+    const europe = regionPattern(config.filters.remote_regions).test(t) || EUROPE_WORDING.test(t) || EUROPEAN_COUNTRIES.some((c) => new RegExp(`\\b${c}\\b`).test(t));
     remoteScope = US_ONLY.test(t) && !europe ? 'us_only' : europe ? 'europe' : 'unspecified';
   }
 

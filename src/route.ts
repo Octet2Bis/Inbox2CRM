@@ -104,6 +104,13 @@ const NOT_NOW = /\b(pas une priorite|not a priority|pas le moment|not the right 
 const CONFIRMED_MEETING = /\b(c'est bon pour moi|je vous envoie une invitation|works for me|see you on|rendez-vous confirme|i'll send (?:you )?an invite)\b/;
 const RECRUITER_FOLLOW_UP = /\b(relanc\w*|follow(?:ing)?[- ]up|avez-vous bien recu|did you (?:get|see|receive)|still keen)\b/;
 const BOOKING = /https?:\/\/\S*(?:calendar|calendly|book|agenda|rdv)\S*|\bbook (?:the |a |your )?(?:first )?interview\b/;
+/** A link offered with words about picking a time: "pick a slot here: https://…", "réservez un créneau : https://…". */
+const BOOKING_LINK = /https?:\/\/\S+/;
+const BOOKING_WORDS = /\b(slots?|creneaux?|book\w*|reserv\w*|schedule|planifi\w*|pick a time|choose a time)\b/;
+/** A dated slot is an invitation when the message asks to confirm it or names the interview. */
+const INVITE_WORDS = /\b(confirm\w*|entretien|interview|rencontr\w*|meet)\b/;
+/** An agency missing from the reference list says it recruits for a client. */
+const AGENCY_WORDING = /\b(?:l'un de nos clients|un de nos clients|pour le compte d'un client|pour un client|pour (?:le compte de )?notre client(?:e)?|one of our clients|our client|my client|on behalf of (?:a|our|my) client)\b/;
 const WEEKDAY = /\b(lundi|mardi|mercredi|jeudi|vendredi|monday|tuesday|wednesday|thursday|friday)\b/;
 const TIME_OF_DAY = /\b\d{1,2}\s*h(?:\s*\d{2})?\b|\b\d{1,2}(?::\d{2})?\s*(?:am|pm)\b/;
 const WARM_NOTE = /\b(veut|veulent|demande|attend|souhaite|recommande\w*)\b/;
@@ -512,9 +519,9 @@ export class Router {
   private routeRecruiting(e: InboundEvent, input: RecruitingInput): Decision {
     const at = Date.parse(e.received_at);
     const day = this.day(e);
-    const agency = input.ref?.remote_policy === 'agency';
-    const facts = jobFacts({ subject: input.subject, body: input.body, agencyKey: agency ? input.companyKey : null }, this.config, this.companies);
     const t = fold(`${input.subject}\n${input.body}`);
+    const agency = input.ref ? input.ref.remote_policy === 'agency' : input.companyKey !== null && AGENCY_WORDING.test(t);
+    const facts = jobFacts({ subject: input.subject, body: input.body, agencyKey: agency ? input.companyKey : null }, this.config, this.companies);
 
     const { opp: existing, via } = this.matchOpportunity(input, facts);
     const hadDeclined = input.companyKey ? this.memory.hasDeclinedAt(input.companyKey) : false;
@@ -577,8 +584,8 @@ export class Router {
       flags.push(via === 'company' ? 'hiring_manager' : `same_opportunity_as:${opp.id}`);
     }
     if (existing && RECRUITER_FOLLOW_UP.test(t)) flags.push('recruiter_follow_up');
-    if (BOOKING.test(t)) flags.push('interview_scheduling');
-    else if ((explicitDate(t, day) || WEEKDAY.test(t)) && TIME_OF_DAY.test(t) && /\bconfirm/.test(t)) flags.push('interview_invite');
+    if (BOOKING.test(t) || (BOOKING_LINK.test(t) && BOOKING_WORDS.test(t))) flags.push('interview_scheduling');
+    else if ((explicitDate(t, day) || WEEKDAY.test(t)) && TIME_OF_DAY.test(t) && INVITE_WORDS.test(t)) flags.push('interview_invite');
     if (f.currency === 'GBP') flags.push('gbp_salary');
     if (!existing && input.companyKey && this.memory.prospectingOpen(input.companyKey, at)) flags.push('prospect_company');
     if (!existing && !agency && hadDeclined) flags.push('company_previously_declined');
