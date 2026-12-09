@@ -1,12 +1,15 @@
-// Writes the fixture files from cases.ts and world.ts.
+// Writes the fixture files from cases.ts, holdout.ts and world.ts.
 //   node fixtures/build.ts          write the files
 //   node fixtures/build.ts --check  exit 1 if the files on disk differ
 // Output is sorted by received_at and fully deterministic.
+// The held-out set goes to fixtures/holdout/, apart from the main set.
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { InboundEvent, Label } from '../src/model.ts';
-import { CASES } from './cases.ts';
+import { CASES, type Case } from './cases.ts';
+import { HOLDOUT, HOLDOUT_OUTBOUND } from './holdout.ts';
 import { COMPANIES, OUTBOUND } from './world.ts';
 
 export interface Fixtures {
@@ -15,8 +18,8 @@ export interface Fixtures {
 }
 
 /** Sort by time and derive duplicate_of from the contact clusters. */
-export function buildFixtures(): Fixtures {
-  const sorted = [...CASES].sort(
+export function buildFixtures(cases: Case[] = CASES): Fixtures {
+  const sorted = [...cases].sort(
     (a, b) => Date.parse(a.event.received_at) - Date.parse(b.event.received_at) || a.event.id.localeCompare(b.event.id),
   );
   const firstByContact = new Map<string, string>();
@@ -48,11 +51,15 @@ const jsonl = (rows: unknown[]) => rows.map((row) => JSON.stringify(row)).join('
 
 export function renderFiles(): Record<string, string> {
   const { events, labels } = buildFixtures();
+  const holdout = buildFixtures(HOLDOUT);
   return {
     'events.jsonl': jsonl(events),
     'labels.jsonl': jsonl(labels),
     'outbound.jsonl': jsonl(OUTBOUND),
     'companies.json': JSON.stringify(COMPANIES, null, 2) + '\n',
+    'holdout/events.jsonl': jsonl(holdout.events),
+    'holdout/labels.jsonl': jsonl(holdout.labels),
+    'holdout/outbound.jsonl': jsonl(HOLDOUT_OUTBOUND),
   };
 }
 
@@ -74,6 +81,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         stale++;
       }
     } else {
+      mkdirSync(dirname(here(name)), { recursive: true });
       writeFileSync(here(name), content);
       console.log(`wrote fixtures/${name}`);
     }

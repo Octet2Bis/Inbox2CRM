@@ -3,114 +3,15 @@
 // are in docs/data-model.md. `duplicate_of` is derived in build.ts from the
 // `contact` cluster, so it never has to be typed twice.
 
-import type { EventType, InboundEmail, InboundEvent, InboundTelegram, Label, Queue } from '../src/model.ts';
-import { INBOX, OPERATOR, OUTBOUND } from './world.ts';
+import type { InboundEvent } from '../src/model.ts';
+import { at, bounce, email, expect, linkedin, mailing, noise, NOISE_NOTE, reply, telegram, type Expected } from './helpers.ts';
+import { OPERATOR, OUTBOUND } from './world.ts';
 
-export type Expected = Omit<Label, 'event_id' | 'duplicate_of'>;
+export type { Expected };
 export interface Case {
   event: InboundEvent;
   expected: Expected;
 }
-
-const at = (date: string, time: string) => `${date}T${time}:00+01:00`;
-const domainOf = (address: string) => address.split('@')[1];
-
-function email(
-  id: string,
-  when: string,
-  from: [string, string],
-  subject: string,
-  body: string,
-  headers: Record<string, string> = {},
-  attachments?: string[],
-): InboundEmail {
-  const event: InboundEmail = {
-    id,
-    channel: 'email',
-    received_at: when,
-    from: { name: from[0], email: from[1] },
-    to: INBOX,
-    subject,
-    body,
-    headers: { 'message-id': `<${id}@${domainOf(from[1])}>`, ...headers },
-  };
-  if (attachments) event.attachments = attachments;
-  return event;
-}
-
-/** Reply to one of the first emails in world.ts (1-based index in OUTBOUND). */
-function reply(
-  id: string,
-  when: string,
-  from: [string, string],
-  outbound: number,
-  body: string,
-  options: { subjectPrefix?: string; headers?: Record<string, string> } = {},
-): InboundEmail {
-  const first = OUTBOUND[outbound - 1];
-  return email(id, when, from, `${options.subjectPrefix ?? 'Re: '}${first.subject}`, body, {
-    'in-reply-to': first.message_id,
-    ...options.headers,
-  });
-}
-
-function bounce(id: string, when: string, outbound: number): InboundEmail {
-  const first = OUTBOUND[outbound - 1];
-  return email(
-    id,
-    when,
-    ['Mail Delivery System', 'mailer-daemon@mail.example'],
-    'Undelivered Mail Returned to Sender',
-    `This is the mail system at host mail.example.\n\nI'm sorry to have to inform you that your message could not be delivered.\n\n<${first.email}>: host mx.${domainOf(first.email)} said: 550 5.1.1 Recipient address rejected: User unknown\n\nOriginal-Message-ID: ${first.message_id}`,
-    { 'auto-submitted': 'auto-replied' },
-  );
-}
-
-type LinkedInKind = 'message' | 'accepted' | 'view' | 'digest';
-
-/** A LinkedIn notification email, as LinkedIn sends it. Nothing is read on LinkedIn itself. */
-function linkedin(id: string, when: string, kind: LinkedInKind, person = '', headline = '', text = ''): InboundEmail {
-  if (kind === 'message') {
-    return email(id, when, [`${person} via LinkedIn`, 'messages-noreply@linkedin.com'], `${person} vous a envoyé un message`, `${person}\n${headline}\n\n« ${text} »\n\nRépondre sur LinkedIn`);
-  }
-  if (kind === 'accepted') {
-    return email(id, when, ['LinkedIn', 'invitations@linkedin.com'], `${person} a accepté votre invitation`, `${person}\n${headline}\n\na accepté votre invitation. Commencez une conversation.`);
-  }
-  if (kind === 'view') {
-    return email(id, when, ['LinkedIn', 'notifications-noreply@linkedin.com'], 'Quelqu’un a consulté votre profil', text);
-  }
-  return email(id, when, ['LinkedIn Jobs', 'jobs-noreply@linkedin.com'], 'Nouvelles offres qui pourraient vous intéresser', 'Voici les offres de la semaine qui correspondent à vos préférences.', { 'list-unsubscribe': '<https://www.linkedin.com/e/unsubscribe>' });
-}
-
-function telegram(id: string, when: string, text: string): InboundTelegram {
-  return { id, channel: 'telegram', received_at: when, text };
-}
-
-function mailing(id: string, when: string, from: [string, string], subject: string, body: string): InboundEmail {
-  return email(id, when, from, subject, body, { 'list-unsubscribe': `<mailto:unsubscribe@${domainOf(from[1])}>` });
-}
-
-function expect(
-  type: EventType,
-  queue: Queue,
-  note: string,
-  options: Partial<Omit<Expected, 'type' | 'queue' | 'note'>> = {},
-): Expected {
-  return {
-    type,
-    queue,
-    crm_write: options.crm_write ?? true,
-    company: options.company ?? null,
-    contact: options.contact ?? null,
-    missing: options.missing ?? [],
-    flags: options.flags ?? [],
-    due: options.due ?? null,
-    note,
-  };
-}
-
-const NOISE_NOTE = 'Automated mailing with no person behind it: dropped before the CRM.';
-const noise = (flags: string[] = []) => expect('noise', 'none', NOISE_NOTE, { crm_write: false, flags });
 
 export const CASES: Case[] = [
   // -------------------------------------------------------------------------
