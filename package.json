@@ -1,0 +1,15 @@
+{
+  "name": "inbound-lead-routing",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Routes recruiter emails, prospecting replies and quick entries to a CRM queue with a next action and a deadline.",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "fixtures": "node fixtures/build.ts",
+    "fixtures:check": "node fixtures/build.ts --check",
+    "test": "node --test test/*.test.ts"
+  }
+}

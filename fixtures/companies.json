@@ -1,0 +1,337 @@
+[
+  {
+    "key": "brindle-labs.example",
+    "name": "Brindle Labs",
+    "aliases": [
+      "Brindle Labs SAS",
+      "Brindle"
+    ],
+    "domains": [
+      "brindle-labs.example",
+      "brindle.example"
+    ],
+    "country": "FR",
+    "city": "Paris",
+    "remote_policy": "full_remote",
+    "size": 45,
+    "sector": "B2B SaaS"
+  },
+  {
+    "key": "orvane.example",
+    "name": "Orvane",
+    "aliases": [
+      "Orvane SA"
+    ],
+    "domains": [
+      "orvane.example"
+    ],
+    "country": "FR",
+    "city": "Lyon",
+    "remote_policy": "onsite",
+    "size": 120,
+    "sector": "Retail software"
+  },
+  {
+    "key": "kestrel-ops.example",
+    "name": "Kestrel Ops",
+    "aliases": [
+      "Kestrel Ops B.V."
+    ],
+    "domains": [
+      "kestrel-ops.example"
+    ],
+    "country": "NL",
+    "city": "Amsterdam",
+    "remote_policy": "full_remote",
+    "size": 80,
+    "sector": "Logistics SaaS"
+  },
+  {
+    "key": "talentis.example",
+    "name": "Talentis Conseil",
+    "aliases": [
+      "Talentis"
+    ],
+    "domains": [
+      "talentis.example"
+    ],
+    "country": "FR",
+    "city": "Paris",
+    "remote_policy": "agency",
+    "size": 15,
+    "sector": "Recruitment agency"
+  },
+  {
+    "key": "hartwell.example",
+    "name": "Hartwell GmbH",
+    "aliases": [
+      "Hartwell"
+    ],
+    "domains": [
+      "hartwell.example"
+    ],
+    "country": "DE",
+    "city": "Berlin",
+    "remote_policy": "hybrid",
+    "size": 200,
+    "sector": "Industrial software"
+  },
+  {
+    "key": "lumio-health.example",
+    "name": "Lumio Health",
+    "aliases": [
+      "Lumio Health GmbH",
+      "Lumio"
+    ],
+    "domains": [
+      "lumio-health.example"
+    ],
+    "country": "AT",
+    "city": "Vienna",
+    "remote_policy": "hybrid",
+    "size": 60,
+    "sector": "Health tech"
+  },
+  {
+    "key": "pinecrest.example",
+    "name": "Pinecrest Data",
+    "aliases": [
+      "Pinecrest"
+    ],
+    "domains": [
+      "pinecrest.example"
+    ],
+    "country": "US",
+    "city": "Denver",
+    "remote_policy": "remote_us",
+    "size": 300,
+    "sector": "Data platform"
+  },
+  {
+    "key": "nordlys.example",
+    "name": "Nordlys Analytics",
+    "aliases": [
+      "Nordlys"
+    ],
+    "domains": [
+      "nordlys.example"
+    ],
+    "country": "NO",
+    "city": "Oslo",
+    "remote_policy": "full_remote",
+    "size": 70,
+    "sector": "Analytics"
+  },
+  {
+    "key": "calderfinch.example",
+    "name": "Calder & Finch",
+    "aliases": [
+      "Calder and Finch"
+    ],
+    "domains": [
+      "calderfinch.example"
+    ],
+    "country": "GB",
+    "city": "London",
+    "remote_policy": "hybrid",
+    "size": 150,
+    "sector": "E-commerce"
+  },
+  {
+    "key": "verdane.example",
+    "name": "Verdane Studio",
+    "aliases": [
+      "Verdane"
+    ],
+    "domains": [
+      "verdane.example"
+    ],
+    "country": "FR",
+    "city": "Paris",
+    "remote_policy": "hybrid",
+    "size": 35,
+    "sector": "Design studio"
+  },
+  {
+    "key": "quillon.example",
+    "name": "Quillon",
+    "aliases": [
+      "Quillon SAS"
+    ],
+    "domains": [
+      "quillon.example"
+    ],
+    "country": "FR",
+    "city": "Nantes",
+    "remote_policy": "full_remote",
+    "size": 20,
+    "sector": "Fintech"
+  },
+  {
+    "key": "maplemoss.example",
+    "name": "Maple & Moss",
+    "aliases": [
+      "Maple and Moss"
+    ],
+    "domains": [
+      "maplemoss.example"
+    ],
+    "country": "IE",
+    "city": "Dublin",
+    "remote_policy": "full_remote",
+    "size": 90,
+    "sector": "Consumer apps"
+  },
+  {
+    "key": "seraph.example",
+    "name": "Seraph Systems",
+    "aliases": [
+      "Seraph"
+    ],
+    "domains": [
+      "seraph.example"
+    ],
+    "country": "FR",
+    "city": "Paris",
+    "remote_policy": "hybrid",
+    "size": 110,
+    "sector": "Cybersecurity"
+  },
+  {
+    "key": "tidewell.example",
+    "name": "Tidewell",
+    "aliases": [
+      "Tidewell S.L."
+    ],
+    "domains": [
+      "tidewell.example"
+    ],
+    "country": "ES",
+    "city": "Barcelona",
+    "remote_policy": "full_remote",
+    "size": 50,
+    "sector": "Travel tech"
+  },
+  {
+    "key": "fennecpay.example",
+    "name": "Fennec Pay",
+    "aliases": [
+      "FennecPay"
+    ],
+    "domains": [
+      "fennecpay.example"
+    ],
+    "country": "FR",
+    "city": "Paris",
+    "remote_policy": "hybrid",
+    "size": 140,
+    "sector": "Payments"
+  },
+  {
+    "key": "amberlane.example",
+    "name": "Amberlane",
+    "aliases": [
+      "Amberlane SRL"
+    ],
+    "domains": [
+      "amberlane.example"
+    ],
+    "country": "BE",
+    "city": "Brussels",
+    "remote_policy": "full_remote",
+    "size": 65,
+    "sector": "HR tech"
+  },
+  {
+    "key": "corvid.example",
+    "name": "Corvid Logistics",
+    "aliases": [
+      "Corvid"
+    ],
+    "domains": [
+      "corvid.example"
+    ],
+    "country": "FR",
+    "city": "Lille",
+    "remote_policy": "onsite",
+    "size": 400,
+    "sector": "Logistics"
+  },
+  {
+    "key": "halden-rec.example",
+    "name": "Halden Recruitment",
+    "aliases": [
+      "Halden"
+    ],
+    "domains": [
+      "halden-rec.example"
+    ],
+    "country": "GB",
+    "city": "Manchester",
+    "remote_policy": "agency",
+    "size": 25,
+    "sector": "Recruitment agency"
+  },
+  {
+    "key": "juniperco.example",
+    "name": "Juniper & Co",
+    "aliases": [
+      "Juniper and Co",
+      "Juniper"
+    ],
+    "domains": [
+      "juniperco.example"
+    ],
+    "country": "FR",
+    "city": "Bordeaux",
+    "remote_policy": "full_remote",
+    "size": 30,
+    "sector": "Marketing agency"
+  },
+  {
+    "key": "sablier.example",
+    "name": "Sablier",
+    "aliases": [
+      "Sablier SAS"
+    ],
+    "domains": [
+      "sablier.example"
+    ],
+    "country": "FR",
+    "city": "Paris",
+    "remote_policy": "hybrid",
+    "size": 55,
+    "sector": "E-commerce"
+  },
+  {
+    "key": "pixelforge.example",
+    "name": "Pixelforge",
+    "aliases": [
+      "Pixelforge sp. z o.o."
+    ],
+    "domains": [
+      "pixelforge.example"
+    ],
+    "country": "PL",
+    "city": "Kraków",
+    "remote_policy": "full_remote",
+    "size": 40,
+    "sector": "Game tools"
+  },
+  {
+    "key": "mares.example",
+    "name": "Marés Digital",
+    "aliases": [
+      "Mares Digital",
+      "Marés"
+    ],
+    "domains": [
+      "mares.example"
+    ],
+    "country": "PT",
+    "city": "Lisbon",
+    "remote_policy": "full_remote",
+    "size": 25,
+    "sector": "Digital agency"
+  }
+]

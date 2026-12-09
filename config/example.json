@@ -1,0 +1,38 @@
+{
+  "_comment": "Fictional settings used by the fixtures and the public demo. The real settings live in .local/config.json, which is never committed.",
+  "timezone": "Europe/Paris",
+  "region": {
+    "name": "Île-de-France",
+    "cities": ["Paris", "Boulogne-Billancourt", "Saint-Denis", "Montreuil", "Issy-les-Moulineaux", "Nanterre", "Versailles"]
+  },
+  "filters": {
+    "role_families": ["growth", "gtm", "revops", "revenue operations", "sales ops", "crm", "lifecycle", "marketing automation", "marketing ops", "product ops"],
+    "remote_regions": ["europe", "eu", "emea"],
+    "salary_floor_eur": 40000,
+    "unknown_salary": "keep",
+    "titles_needing_review": ["senior", "staff", "principal", "head of", "director", "vp"],
+    "blocked_right_to_work": ["uk_only"]
+  },
+  "queues": {
+    "act_today": { "label": "Répondre aujourd'hui", "sla_hours": 48 },
+    "follow_up": { "label": "Relancer" },
+    "to_qualify": { "label": "À qualifier", "sla_hours": 72 },
+    "decline": { "label": "Décliner poliment", "sla_hours": 120 }
+  },
+  "follow_up_days": {
+    "quick_entry_business_days": 1,
+    "linkedin_invite_sent_business_days": 3,
+    "linkedin_invite_accepted_business_days": 2
+  },
+  "sequence": {
+    "steps_days": [0, 4, 9],
+    "max_emails_per_day": 20,
+    "no_cold_email_countries": ["DE", "AT"],
+    "stop_on": ["reply", "unsubscribe", "bounce", "manual_stop"]
+  },
+  "senders": {
+    "linkedin_domains": ["linkedin.com"],
+    "operator_addresses": ["operator@ops.example"],
+    "mailbox": "inbox@ops.example"
+  }
+}
