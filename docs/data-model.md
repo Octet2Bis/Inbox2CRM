@@ -80,6 +80,8 @@ All dates are in Europe/Paris. A due date that falls on a weekend moves to the n
 
 `duplicate_of` is not typed by hand: it is derived from the contact cluster, and points to the first event of the same person.
 
+`fixtures/holdout.ts` holds 42 more events, with their own first prospecting emails, written after the routing rules were frozen and labelled before the chain was run on them. They are written to `fixtures/holdout/` and only read by the evaluation ([evaluation.md](evaluation.md)).
+
 The set covers recruiter emails (in-house and agencies), LinkedIn notifications, replies to prospecting (positive, not now, referral, opt-out, out of office, bounce, third party), quick entries, mailings, and harder cases: forwarded messages, an address change after a rebrand, a message delivered twice, a scam, an empty body with an attachment, a contact who opted out and then wrote back.
 
 All domains use the reserved `.example` top-level domain (RFC 2606), so no address belongs to a real company or person. `linkedin.com` only appears as the sender of notification emails. `test/fixtures.test.ts` checks this, along with the links between events, the due-date rules and the label rules.

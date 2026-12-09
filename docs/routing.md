@@ -118,7 +118,7 @@ Gaps about the person are always listed: `email` (known from LinkedIn only), `va
 
 `npm run replay` runs the chain over `fixtures/events.jsonl` and compares each decision with `fixtures/labels.jsonl`, field by field (missing fields and flags as sets). It prints the agreement per field, the queue table and every difference; `npm test` fails if a difference remains.
 
-The rules were written with these 100 events in view. Agreement on them shows that the code follows the labels; it does not show how the rules do on messages they have never seen. That is what the evaluation step is for, on a separate set written after the rules are frozen.
+The rules were written with these 100 events in view. Agreement on them shows that the code follows the labels; it does not show how the rules do on messages they have never seen. That is measured on a separate set, written after the rules were frozen: see [evaluation.md](evaluation.md).
 
 ## Label adjustments
 

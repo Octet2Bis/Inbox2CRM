@@ -33,25 +33,27 @@ function same(field: Field, expected: unknown, actual: unknown): boolean {
   return expected === actual;
 }
 
-export function replay(events: InboundEvent[], labels: Label[], config: Config, companies: CompanyReference[], outbound: OutboundMessage[]): ReplayResult {
-  const router = new Router(config, companies, outbound);
+/** Compares decisions with labels, field by field (missing fields and flags as sets). */
+export function compare(decisions: Decision[], labels: Label[]): ReplayResult {
   const byId = new Map(labels.map((l) => [l.event_id, l]));
-  const decisions: Decision[] = [];
   const differences: Difference[] = [];
   const confusion: Record<string, Record<string, number>> = {};
   for (const q of QUEUES) confusion[q] = Object.fromEntries(QUEUES.map((r) => [r, 0]));
 
-  for (const event of events) {
-    const decision = router.route(event);
-    decisions.push(decision);
-    const label = byId.get(event.id);
+  for (const decision of decisions) {
+    const label = byId.get(decision.event_id);
     if (!label) continue;
     confusion[label.queue][decision.queue] += 1;
     for (const field of FIELDS) {
-      if (!same(field, label[field], decision[field])) differences.push({ event_id: event.id, field, expected: label[field], actual: decision[field] });
+      if (!same(field, label[field], decision[field])) differences.push({ event_id: decision.event_id, field, expected: label[field], actual: decision[field] });
     }
   }
   return { decisions, differences, confusion };
+}
+
+export function replay(events: InboundEvent[], labels: Label[], config: Config, companies: CompanyReference[], outbound: OutboundMessage[]): ReplayResult {
+  const router = new Router(config, companies, outbound);
+  return compare(events.map((event) => router.route(event)), labels);
 }
 
 const fixture = (name: string) => fileURLToPath(new URL(`../fixtures/${name}`, import.meta.url));

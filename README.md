@@ -13,17 +13,18 @@ Only fictional data is used in this repository.
 | CRM write without duplicates (HubSpot), exception queue | written and checked against a simulated HubSpot; first run on a real account next |
 | Deadlines and alerts on Telegram: daily summary, new urgent task, task late | written and checked offline; first run with a real bot next |
 | n8n workflow calling the chain | to do |
-| Offline evaluation on a separate set of events | to do |
+| Offline evaluation on 42 held-out events, against a simple routing | done: results and the differences found in [docs/evaluation.md](docs/evaluation.md) |
 
 ## Run
 
 Requires Node 22.18 or later (TypeScript runs without a build step).
 
 ```sh
-node fixtures/build.ts   # rebuild the fixture files from fixtures/cases.ts
+node fixtures/build.ts   # rebuild the fixture files from fixtures/cases.ts and fixtures/holdout.ts
 npm run replay           # run the chain on the fixtures and compare with the labels
+npm run evaluate         # run the chain and a simple routing on the held-out set
 npm run alerts:preview   # print the alerts the fictional events would send
-npm test                 # check the fixture set, the helpers, the replay, the CRM writer and the alerts
+npm test                 # check the fixture sets, the helpers, the replay, the CRM writer, the alerts and the evaluation
 ```
 
 ## Layout
@@ -33,13 +34,16 @@ npm test                 # check the fixture set, the helpers, the replay, the C
 - `src/extract.ts`, `src/dates.ts`, `src/companies.ts`, `src/text.ts`: reading facts, dates and companies out of text
 - `src/memory.ts`: what the chain remembers between events
 - `src/replay.ts`: offline replay against the labels
+- `src/evaluate.ts`, `src/baseline.ts`: evaluation on the held-out set, and the simple routing it is compared with
 - `src/crm.ts`, `src/hubspot.ts`: write plan for each decision, and the HubSpot writer
 - `src/memory-hubspot.ts`: in-memory stand-in for HubSpot, used by the tests and the preview
 - `src/alerts.ts`, `src/watch.ts`, `src/telegram.ts`: what to tell the operator and when, one watch pass, the Telegram client
 - `src/preview-alerts.ts`: offline preview of the alerts on the fixtures
 - `fixtures/`: the fictional world, the 100 cases and the generated files
+- `fixtures/holdout.ts`, `fixtures/holdout/`: the 42 held-out cases, kept apart for the evaluation
 - `config/example.json`: demo settings (the real ones stay in `.local/`, never committed)
 - `docs/data-model.md`: queues, filters, due-date rules and fixture format
 - `docs/routing.md`: the routing rules, flags and missing fields
 - `docs/crm.md`: what is written to the CRM, and how duplicates are avoided
 - `docs/alerts.md`: the deadline alerts
+- `docs/evaluation.md`: how the held-out set was made, and the results
