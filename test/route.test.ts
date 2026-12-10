@@ -161,3 +161,45 @@ test('a company named without its domain is linked to a domain already seen, nev
     'Bonjour,\n\nMme Vidal est absente ce mois-ci, écrivez plutôt à l’équipe marketing.\n\nL’accueil', { 'in-reply-to': '<out-002@ops.example>' }));
   assert.deepEqual([desk.type, desk.contact, desk.missing], ['third_party_reply', null, ['contact_name']]);
 });
+
+test('opt-outs in other words, quoted text, English out-of-office replies and LinkedIn "not now"', () => {
+  const router = new Router(config, companies, outbound);
+  const off = router.route(email('z1', ['Thomas Petit', 'thomas.petit@seraph.example'], 'Re: Une question sur la croissance de Seraph Systems',
+    'Bonjour,\n\nMerci de me retirer de vos fichiers.\n\nThomas', { 'in-reply-to': '<out-001@ops.example>' }));
+  assert.deepEqual([off.type, off.queue, off.flags.includes('suppress')], ['prospect_unsubscribe', 'none', true]);
+  const dont = router.route(email('z2', ['Nora Vidal', 'nora.vidal@tidewell.example'], 'Re: Une question sur la croissance de Tidewell',
+    'Please don’t email me again.', { 'in-reply-to': '<out-002@ops.example>' }));
+  assert.equal(dont.type, 'prospect_unsubscribe');
+
+  const quoted = router.route(email('z3', ['Sofiane Haddad', 'sofiane@fennecpay.example'], 'Re: Une question sur la croissance de Fennec Pay',
+    'Oui, volontiers. Appelons-nous jeudi.\n\nLe lun. 30 nov. 2026 à 10:10, The operator <operator@ops.example> a écrit :\n> Bonjour Sofiane,\n> Pour ne plus recevoir ces messages, répondez STOP.',
+    { 'in-reply-to': '<out-003@ops.example>' }));
+  assert.deepEqual([quoted.type, quoted.queue], ['prospect_reply_positive', 'act_today'], 'the quoted opt-out notice is not read');
+
+  const away = new Router(config, companies, outbound).route(email('z4', ['Elise Janssens', 'elise.janssens@amberlane.example'], 'Automatic reply: Une question sur la croissance de Amberlane',
+    'I am away from the office until Friday 18 December.', { 'in-reply-to': '<out-004@ops.example>', 'auto-submitted': 'auto-replied' }));
+  assert.deepEqual([away.type, away.due], ['auto_reply_ooo', '2026-12-21']);
+
+  const later = new Router(config, companies, outbound).route(email('z5', ['Elise Janssens via LinkedIn', 'messages-noreply@linkedin.com'], 'Elise Janssens vous a envoyé un message',
+    'Elise Janssens\nCMO at Amberlane\n\n« Pas pour le moment, peut-être en février. »\n\nRépondre sur LinkedIn'));
+  assert.deepEqual([later.queue, later.due], ['follow_up', '2027-02-01']);
+});
+
+test('hybrid written as remote days, agencies acting on behalf of a client, confirmed calls and 24-hour times', () => {
+  const hybrid = jobFacts({ subject: 'CRM Manager', body: 'Based in Berlin, with three home days per week.' }, config, directory);
+  assert.deepEqual([hybrid.mode, hybrid.inRegion], ['hybrid', false]);
+  const french = jobFacts({ subject: 'CRM Manager', body: 'Poste à Lyon, deux jours de télétravail.' }, config, directory);
+  assert.equal(french.mode, 'hybrid');
+
+  const router = new Router(config, companies, outbound);
+  const first = router.route(email('w1', ['Ana Ruiz', 'ana@northgate-search.example'], 'Lifecycle Manager – remote (EU)',
+    'Bonjour,\n\nJe recrute pour le compte d’un éditeur SaaS un·e Lifecycle Manager, full remote depuis l’UE, 55 k€.\n\nAna Ruiz'));
+  assert.deepEqual([first.queue, first.flags, first.missing], ['to_qualify', ['agency'], ['hiring_company']]);
+  const named = router.route(email('w2', ['Ana Ruiz', 'ana@northgate-search.example'], 'Re: Lifecycle Manager – remote (EU)',
+    'Bonjour,\n\nLe client est Kestrel Ops. Would Tuesday 15 December at 14:30 suit you for a call?\n\nAna'));
+  assert.deepEqual([named.queue, named.flags], ['act_today', ['agency', 'hiring_company:kestrel-ops.example', 'interview_invite']]);
+
+  const yes = router.route(email('w3', ['Elise Janssens', 'elise.janssens@amberlane.example'], 'Re: Une question sur la croissance de Amberlane',
+    'Bonjour,\n\nC’est confirmé pour mardi 10h.\n\nElise', { 'in-reply-to': '<out-004@ops.example>' }));
+  assert.ok(yes.flags.includes('meeting'));
+});

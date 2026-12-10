@@ -68,6 +68,8 @@ export class Memory {
   readonly companyNames = new Map<string, string>();
   /** Domains of companies already seen in an event, to link a company later named without its domain. */
   readonly seenDomains = new Set<string>();
+  /** Companies outside the reference list that said they recruit for a client. */
+  readonly agencies = new Set<string>();
   private readonly byEmail = new Map<string, string>();
 
   /** Prospects come from the sequence engine: known before their first email is sent. */

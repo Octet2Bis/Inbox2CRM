@@ -3,7 +3,7 @@
   "timezone": "Europe/Paris",
   "region": {
     "name": "Île-de-France",
-    "cities": ["Paris", "Boulogne-Billancourt", "Saint-Denis", "Montreuil", "Issy-les-Moulineaux", "Nanterre", "Versailles"]
+    "cities": ["Paris", "La Défense", "Puteaux", "Courbevoie", "Boulogne-Billancourt", "Issy-les-Moulineaux", "Levallois-Perret", "Neuilly-sur-Seine", "Clichy", "Saint-Ouen", "Saint-Denis", "Montreuil", "Pantin", "Ivry-sur-Seine", "Vincennes", "Nanterre", "Rueil-Malmaison", "Versailles", "Massy", "Saclay", "Créteil", "Noisy-le-Grand", "Marne-la-Vallée", "Cergy", "Évry"]
   },
   "filters": {
     "role_families": ["growth", "gtm", "revops", "revenue operations", "sales ops", "crm", "lifecycle", "marketing automation", "marketing ops", "product ops"],

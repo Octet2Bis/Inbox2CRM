@@ -57,6 +57,24 @@ export function nameFromAddress(address: string): string {
  * Drops the closing block of an email ("Best,\nName\nTitle, Company") so that
  * the sender's own job title is not read as the role on offer.
  */
+/**
+ * The new part of a reply, without the quoted message below it: lines starting
+ * with ">", and everything after "On … wrote:", "Le … a écrit :", an Outlook
+ * header block (From/De then Sent/Envoyé/Date) or "Original Message". Our own
+ * first email, with its opt-out notice, is often quoted there.
+ */
+export function stripQuoted(body: string): string {
+  const lines = body.split('\n');
+  const cut = lines.findIndex((line, i) => {
+    const l = fold(line.trim());
+    if (l.startsWith('>')) return true;
+    if (/^(?:on .+ wrote|le .+ a ecrit)\s*:$/.test(l)) return true;
+    if (/^-{2,}\s*(?:original message|message d'origine)\s*-{2,}$/.test(l)) return true;
+    return /^(?:from|de)\s*:\s/.test(l) && /^(?:sent|envoye|date)\s*:\s/.test(fold((lines[i + 1] ?? '').trim()));
+  });
+  return (cut < 0 ? lines : lines.slice(0, cut)).join('\n').trim();
+}
+
 export function stripSignature(body: string, senderName: string | null): string {
   const paragraphs = body.trim().split(/\n\s*\n/);
   if (paragraphs.length < 2) return body.trim();

@@ -13,7 +13,7 @@ No model is called. Every rule is a pattern or a lookup, so each decision can be
 5. **List-Unsubscribe header**: noise.
 6. **Scam pattern** (pay per week, bank details): noise, never written to the CRM.
 7. **Auto-Submitted header**: an out-of-office reply from a prospect moves the next step to the business day after the return date; an application acknowledgement is checked again on the date it announces; anything else is noise.
-8. **Reply to a prospecting email** (by `In-Reply-To`, or by the sender's address): if someone else at the company answers, a human decides. Otherwise the answer is read, in this order: opt-out, referral, no, not now, yes.
+8. **Reply to a prospecting email** (by `In-Reply-To`, or by the sender's address): if someone else at the company answers, a human decides. Otherwise the answer is read, in this order: opt-out, referral, no, not now, yes. Only the new part of the reply is read: the quoted message below it (lines starting with `>`, "Le … a écrit :", "On … wrote:", an Outlook header block) is cut, because it often holds the opt-out notice of the first email.
 9. **Anything else from a person**: a recruiter approach.
 
 ## Recruiter approaches
@@ -22,11 +22,13 @@ Facts read from the subject and the body (signature removed): role, work mode (r
 
 A remote job is placed in Europe when the text names a configured region, a European country, or the EU in another form ("UE", "Union européenne", "European Union", EEA). With no region at all, the place counts as known only when the company is a European company of the reference list; otherwise it is asked for.
 
+Hybrid is also read from remote days ("two remote days a week", "deux jours de télétravail"): five minus those days are on site. A city counts as in the region when it is in the configured list (`region.cities`); a city in the region but missing from that list makes the place unknown, so the event goes to `to_qualify`. Times are read as "14h30", "2:30 pm" or "14:30".
+
 Salaries are read as "48 k€", "£48k", or written in full ("£52,000", "48 000 €").
 
 A company outside the reference list that is named without its domain ("@ Quietfield" in a quick entry, "chez Quietfield" in a LinkedIn notification) is linked to a domain already seen in an earlier event when the domain is the name run together (`quietfield.example`). With no such domain, no company is set: a name alone would risk a second record for the same company once its domain shows up. A reply from a front desk (`accueil@`, `reception@`) is not filed as a person.
 
-A sender is an agency when the reference list says so, or, for a company outside it, when the message says it recruits for a client ("l'un de nos clients", "my client").
+A sender is an agency when the reference list says so, or, for a company outside it, when the message says it recruits for a client ("l'un de nos clients", "pour le compte d'une scale-up", "mon client", "my client", "on behalf of"). A company outside the list that said so once stays an agency for its later messages.
 
 The event is attached to an existing opportunity when it is in the same thread (`In-Reply-To`, or a `Re:` subject), when it comes from the person who opened it, or when it comes from someone else at a company with an open opportunity. A different role is a new opportunity. The facts of a follow-up are merged into the opportunity, and the filters run again on the merged facts: a recruiter who writes again about a declined role is declined again, unless the new message changes the reason.
 
@@ -49,11 +51,11 @@ LinkedIn messages follow the same path, using the quoted text of the notificatio
 
 | Answer | Queue | Notes |
 |---|---|---|
-| opt-out ("STOP", "ne plus me contacter") | `none` | suppression list; the person is never put back in a sequence |
+| opt-out ("STOP", "ne plus me contacter", "retirez-moi de vos fichiers", "take me off", "don't email me") | `none` | suppression list; the person is never put back in a sequence |
 | referral (an address at the same company, or "voyez avec", "je transfère à") | `act_today` | the person named is added as a contact |
 | no ("nous venons de recruter", "ce n'est pas un besoin chez nous") | `none` | the opportunity is closed |
-| not now ("relancez-moi après le 6") | `follow_up` | due on the date given |
-| yes | `act_today` | a confirmed slot adds `meeting` |
+| not now ("relancez-moi après le 6", "pas pour le moment", "not the right moment, maybe in April") | `follow_up` | due on the date given |
+| yes | `act_today` | a confirmed slot adds `meeting` ("je vous confirme notre call", "c'est confirmé pour mardi") |
 
 The same reading applies when a prospect answers through LinkedIn.
 

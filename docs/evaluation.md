@@ -296,3 +296,9 @@ What the differences show:
 Against the simple routing, the chain's queues are right far more often, it finds three of the four declines with none wrong, and it files almost every event under the right company and contact. Its "answer today" queue holds four events that belong elsewhere (m003, m004, m020, m025), against sixteen for the simple routing.
 
 These differences are not fixed in the commit that measured them. Fixing them makes set 3 a seen set too.
+
+## After set 3
+
+The set-3 differences were fixed afterwards: more opt-out wordings, with the quoted message of a reply no longer read (it often holds the opt-out notice of the first email, which would turn every reply into an opt-out); English out-of-office wording; hybrid written as remote days; agencies working "pour le compte de" a client, remembered for their later messages; "not now" wordings; confirmed calls; times written "14:30". The demo list of cities in the region was made longer. The m017 label was not changed. Set 3 is a seen set from then on.
+
+The next measure is meant to come from real traffic during a first week of use, reviewed by hand, rather than from a fourth set written by the same person.

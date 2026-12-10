@@ -153,6 +153,10 @@ export function roleFromBody(body: string, families: string[]): string | null {
   return null;
 }
 
+const NUMBERS: Record<string, number> = { un: 1, une: 1, one: 1, deux: 2, two: 2, trois: 3, three: 3, quatre: 4, four: 4 };
+const N = `\\d|${Object.keys(NUMBERS).join('|')}`;
+const count = (word: string) => NUMBERS[word] ?? Number(word);
+
 /** Days on site per week, from "4 j/5", "3 jours sur site", "2 jours de télétravail", "3 days a week in". */
 function onsiteDays(t: string): number | null {
   let m = /\b(\d)\s*(?:jours?|j)\s*(?:\/\s*5|sur\s*5)\b/.exec(t);
@@ -163,10 +167,12 @@ function onsiteDays(t: string): number | null {
   if (m) return Number(m[1]);
   m = /\b(\d)\s*days?\s*(?:on[- ]?site|in the office)\b/.exec(t);
   if (m) return Number(m[1]);
-  m = /\b(\d)\s*jours?\s*de\s*teletravail\b/.exec(t);
-  if (m) return Math.max(0, 5 - Number(m[1]));
-  m = /\b(\d)\s*days?\s*(?:of\s*)?(?:remote|working from home|wfh)\b/.exec(t);
-  if (m) return Math.max(0, 5 - Number(m[1]));
+  m = new RegExp(`\\b(${N})\\s*jours?\\s*(?:de\\s*)?(?:teletravail|remote)\\b`).exec(t);
+  if (m) return Math.max(0, 5 - count(m[1]));
+  m = new RegExp(`\\b(${N})\\s*days?\\s*(?:of\\s*)?(?:remote|working from home|wfh|from home)\\b`).exec(t);
+  if (m) return Math.max(0, 5 - count(m[1]));
+  m = new RegExp(`\\b(${N})\\s*(?:remote|home|wfh)\\s*days?\\b`).exec(t);
+  if (m) return Math.max(0, 5 - count(m[1]));
   return null;
 }
 

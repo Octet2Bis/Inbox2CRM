@@ -8,7 +8,7 @@ import { addBusinessDays, addDays, dueFromText, explicitDate, formatDay, localDa
 import { familyHint, isSeniorTitle, jobFacts, parseQuickEntry, sameRole, unwrapForward, type JobFacts } from './extract.ts';
 import { Memory, fingerprint, normaliseSubject, type ContactRecord, type OpportunityRecord, type ProspectRecord, type SeenMessage } from './memory.ts';
 import type { CompanyReference, EventType, InboundEmail, InboundEvent, InboundTelegram, OutboundMessage, Queue } from './model.ts';
-import { EMAIL_RE, domainOf, emailsIn, fold, isGenericAddress, isPersonName, localPart, nameFromAddress, personNamesIn, slug, stripSignature } from './text.ts';
+import { EMAIL_RE, domainOf, emailsIn, fold, isGenericAddress, isPersonName, localPart, nameFromAddress, personNamesIn, slug, stripQuoted, stripSignature } from './text.ts';
 
 export interface Decision {
   event_id: string;
@@ -95,13 +95,13 @@ const EUROPE = new Set(['FR', 'BE', 'NL', 'LU', 'DE', 'AT', 'CH', 'IT', 'ES', 'P
 
 // Patterns run on folded text (lower case, no accents, straight apostrophes).
 const SCAM = /\b(bank details|coordonnees bancaires|western union|gift cards?|cartes? cadeaux?)\b|\d[\d\s]*€\s*(?:\/|per|par)\s*(?:week|semaine|day|jour)\b/;
-const ABSENCE = /\b(absente?|en conge|out of office|absence|away until|on leave)\b/;
+const ABSENCE = /\b(absente?|en conge|out of (?:the )?office|absence|away until|away from (?:the |my )?(?:office|desk)|on leave|hors du bureau|limited access to (?:my )?e-?mail|acces limite a (?:mes|ma) (?:e-?mails?|messagerie))\b/;
 const APPLICATION_ACK = /\b(bien recu votre candidature|received your application|candidature a bien ete recue|thank you for applying|thanks for applying|merci pour votre candidature|merci de votre candidature|merci d'avoir postule)\b/;
-const UNSUBSCRIBE = /^\s*stop\s*[.!]?\s*$|\b(ne plus me contacter|ne me contactez plus|desinscri\w*|unsubscribe|remove me|retirez-moi|stop emailing)\b/m;
+const UNSUBSCRIBE = /^\s*stop\s*[.!]?\s*$|\b(ne plus me contacter|ne me contactez plus|ne plus (?:me )?(?:recevoir|ecrire)|desinscri\w*|desabonn\w*|unsubscribe|opt(?:-| )?out|remove me|retirez-moi|stop emailing|(?:take|remove|drop|delete) (?:me|my (?:e-?mail|address)) (?:off|from)|(?:do not|don't) (?:contact|email|e-mail|write to) me|(?:retir|supprim|enlev)\w* (?:moi|mon adresse|mes coordonnees)|de vos (?:listes|fichiers|bases))\b/m;
 const REFERRAL_WORDING = /\b(voyez (?:plutot )?avec|voir avec|je transfere a|transfere a|mets en copie|met en copie|talk to|reach out to|speak to)\b/;
 const NEGATIVE = /\b(pas interesse\w*|not interested|venons de recruter|just hired|no thanks|non merci|pas pour nous|not for us|deja equipes?|we already have|nous avons deja|pas (?:un |de )?besoins?|aucun besoin|no need|(?:we )?(?:don't|do not) need)\b/;
-const NOT_NOW = /\b(pas une priorite|not a priority|pas le moment|not the right time|reach out again|relancez-moi|recontactez-moi|revenez vers moi|reviens vers vous|get back to you|plus tard|later this year|je la regarde|je le regarde)\b/;
-const CONFIRMED_MEETING = /\b(c'est bon pour moi|je vous envoie une invitation|works for me|see you on|rendez-vous confirme|i'll send (?:you )?an invite)\b/;
+const NOT_NOW = /\b(pas une priorite|not a priority|pas le (?:bon )?moment|not the right (?:time|moment)|not (?:right )?now|pas maintenant|pas pour (?:le moment|l'instant)|not at the moment|(?:maybe|perhaps|peut-etre) (?:in|en) (?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|january|february|march|april|may|june|july|august|september|october|november|december)|reach out again|relancez-moi|recontactez-moi|revenez vers moi|reviens vers vous|get back to you|plus tard|later this year|je la regarde|je le regarde)\b/;
+const CONFIRMED_MEETING = /\b(c'est bon pour moi|je vous envoie (?:une |l')invitation|l'invitation (?:part|suit|arrive)|je (?:vous )?confirme|c'est confirme|works for me|see you (?:on|then)|(?:is )?confirmed for|rendez-vous confirme|i'll send (?:you )?an invite|invite (?:to follow|on its way))\b/;
 const RECRUITER_FOLLOW_UP = /\b(relanc\w*|follow(?:ing)?[- ]up|avez-vous bien recu|did you (?:get|see|receive)|still keen|me permets de revenir vers vous|just circling back)\b/;
 const BOOKING = /https?:\/\/\S*(?:calendar|calendly|book|agenda|rdv)\S*|\bbook (?:the |a |your )?(?:first )?interview\b/;
 /** A link offered with words about picking a time: "pick a slot here: https://…", "réservez un créneau : https://…". */
@@ -110,9 +110,9 @@ const BOOKING_WORDS = /\b(slots?|creneaux?|book\w*|reserv\w*|schedule|planifi\w*
 /** A dated slot is an invitation when the message asks to confirm it or names the interview. */
 const INVITE_WORDS = /\b(confirm\w*|entretien|interview|rencontr\w*|meet|disponibles?|available|echange|appel|call)\b/;
 /** An agency missing from the reference list says it recruits for a client. */
-const AGENCY_WORDING = /\b(?:l'un de nos clients|un de nos clients|pour le compte d'un client|pour un client|pour (?:le compte de )?notre client(?:e)?|one of our clients|our client|my client|on behalf of (?:a|our|my) client)\b/;
+const AGENCY_WORDING = /\b(?:l'un de nos clients|un de nos clients|pour le compte d(?:'|e |u |es )|pour un client|pour (?:le compte de )?notre client(?:e)?|(?:mon|ma|notre) client(?:e)?|nos clients|one of our clients|our client|my client|a client of ours|for a client|on behalf of)\b/;
 const WEEKDAY = /\b(lundi|mardi|mercredi|jeudi|vendredi|monday|tuesday|wednesday|thursday|friday)\b/;
-const TIME_OF_DAY = /\b\d{1,2}\s*h(?:\s*\d{2})?\b|\b\d{1,2}(?::\d{2})?\s*(?:am|pm)\b/;
+const TIME_OF_DAY = /\b\d{1,2}\s*h(?:\s*\d{2})?\b|\b\d{1,2}(?::\d{2})?\s*(?:am|pm)\b|\b(?:[01]?\d|2[0-3]):[0-5]\d\b/;
 const WARM_NOTE = /\b(veut|veulent|demande|attend|souhaite|recommande\w*)\b/;
 const NEGATIVE_NOTE = /\b(refus\w*|abandon\w*|annul\w*|pourvu|plus d'actualite|pas interesse\w*)\b/;
 const INTERVIEW = /\b(entretien|interview)\b/;
@@ -396,7 +396,7 @@ export class Router {
         reason: 'Someone else answered for the prospect: a human decides what comes next.',
       });
     }
-    const text = `${mail.subject}\n${stripSignature(mail.body, mail.from.name)}`;
+    const text = `${mail.subject}\n${stripSignature(stripQuoted(mail.body), mail.from.name)}`;
     const { intent, referral } = this.intentOf(text, mail, p);
     const result = this.applyAnswer(p, intent, text, this.day(e), referral);
     const type: Record<Intent, EventType> = {
@@ -535,7 +535,10 @@ export class Router {
     const at = Date.parse(e.received_at);
     const day = this.day(e);
     const t = fold(`${input.subject}\n${input.body}`);
-    const agency = input.ref ? input.ref.remote_policy === 'agency' : input.companyKey !== null && AGENCY_WORDING.test(t);
+    const agency = input.ref
+      ? input.ref.remote_policy === 'agency'
+      : input.companyKey !== null && (AGENCY_WORDING.test(t) || this.memory.agencies.has(input.companyKey));
+    if (agency && input.companyKey && !input.ref) this.memory.agencies.add(input.companyKey);
     const facts = jobFacts({ subject: input.subject, body: input.body, agencyKey: agency ? input.companyKey : null }, this.config, this.companies);
 
     const { opp: existing, via } = this.matchOpportunity(input, facts);
