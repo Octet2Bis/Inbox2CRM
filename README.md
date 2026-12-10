@@ -14,7 +14,6 @@ Only fictional data is used in this repository.
 | Deadlines and alerts on Telegram: daily summary, new urgent task, task late | written and checked offline; first run with a real bot next |
 | n8n on the VM: Docker, editor reached through an SSH tunnel, the jobs already on the VM left as they are | installed on the VM; the jobs already running there were checked before and after ([docs/deploy.md](docs/deploy.md)) |
 | n8n workflow calling the chain: the engine as an HTTP service next to n8n, reached by n8n only, with a journal that survives restarts | running on the VM with fictional data ([docs/deploy.md](docs/deploy.md)) |
-| Reading the dedicated mailbox (IMAP) and the /contact Telegram bot | written and run on a test machine; waiting for the operator's mailbox and bot |
 | Offline evaluation on held-out sets (42, 41 and 43 events), against a simple routing | done: results and the differences found in [docs/evaluation.md](docs/evaluation.md) |
 
 ## Run
@@ -42,7 +41,7 @@ npm test                 # check the fixture sets, the helpers, the replay, the 
 - `src/alerts.ts`, `src/watch.ts`, `src/telegram.ts`: what to tell the operator and when, one watch pass, the Telegram client
 - `src/preview-alerts.ts`: offline preview of the alerts on the fixtures
 - `src/server.ts`: the engine as an HTTP service for n8n, with its journal
-- `src/n8n-input.ts`, `src/telegram-poll.ts`: a mail as n8n reads it, turned into an event; the /contact bot poller
+- `src/n8n-input.ts`: a mail as n8n's IMAP trigger gives it, turned into an event
 - `fixtures/`: the fictional world, the 100 cases and the generated files
 - `fixtures/holdout.ts`, `fixtures/holdout-2.ts`, `fixtures/holdout-3.ts` and their folders: the held-out cases, kept apart for the evaluation
 - `config/example.json`: demo settings (the real ones stay in `.local/`, never committed)

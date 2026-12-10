@@ -1,3 +1,3 @@
-# Workflows the install publishes (switches on), one id per line. The others are imported and
-# stay off until the operator says so.
+# Workflows the install publishes (switches on), one id per line. Any other workflow file is
+# imported and stays off.
 LrRouteInbound01

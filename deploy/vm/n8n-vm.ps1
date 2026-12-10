@@ -12,9 +12,6 @@
            write in each home folder), so a job that stopped would show.
   check    n8n and engine health, the same fictional dry run, and the same picture of the VM.
   open     Opens the n8n editor in the browser through an SSH tunnel (http://localhost:5678).
-  telegram-token  Reads the /contact bot token from the line TokenName=... of the file given with
-           -SecretsEnv and sends it to the VM over SSH (standard input, never on a command line,
-           never printed). The VM keeps it in ~/lead-routing/.env and starts the poller.
   remove   Stops n8n. Its data stays on the VM; install starts it again.
 
   The VM address comes from -VmIp, or from the "ip" field of the JSON file given with -VmJson.
@@ -25,15 +22,13 @@
   powershell -NoProfile -ExecutionPolicy Bypass -File .\deploy\vm\n8n-vm.ps1 -Action install -VmJson C:\path\vm.json -SshKey C:\Users\me\.ssh\vm_key
 #>
 param(
-  [ValidateSet('install', 'check', 'open', 'telegram-token', 'remove')] [string] $Action = 'check',
+  [ValidateSet('install', 'check', 'open', 'remove')] [string] $Action = 'check',
   [string] $VmIp = '',
   [string] $VmJson = '',
   [string] $SshKey = (Join-Path $env:USERPROFILE '.ssh\id_ed25519'),
   [string] $User = 'ubuntu',
   [int] $LocalPort = 5678,
-  [string] $Report = (Join-Path ([Environment]::GetFolderPath('Desktop')) 'n8n-vm-report.txt'),
-  [string] $SecretsEnv = '',
-  [string] $TokenName = 'LEAD_TELEGRAM_BOT_TOKEN'
+  [string] $Report = (Join-Path ([Environment]::GetFolderPath('Desktop')) 'n8n-vm-report.txt')
 )
 $ErrorActionPreference = 'Continue'
 $Remote = 'lead-routing'
@@ -139,18 +134,6 @@ switch ($Action) {
     Read-Host 'Leave this window open while you use n8n. Press Enter to close the tunnel'
     Stop-Process -Id $tunnel.Id -Force -ErrorAction SilentlyContinue
     Write-Host 'Tunnel closed.'
-  }
-  'telegram-token' {
-    if (-not $SecretsEnv -or -not (Test-Path $SecretsEnv)) { Fail 'Give -SecretsEnv with the file that holds the token line.' }
-    $line = Get-Content $SecretsEnv | Where-Object { $_ -match "^\s*$TokenName\s*=" } | Select-Object -First 1
-    if (-not $line) { Fail "No line $TokenName=... in $SecretsEnv" }
-    $token = ($line -replace "^\s*$TokenName\s*=\s*", '').Trim().Trim('"').Trim("'")
-    Say 'Sending the token to the VM (not shown)'
-    $out = @($token | ssh @opts $target "bash $Remote/install-n8n.sh set-telegram-token" 2>&1 | ForEach-Object { "$_" })
-    $token = $null
-    Note $out
-    if (-not ($out -match '^== end')) { Fail 'The token was not saved: see the lines above.' }
-    Done 'The /contact bot is read by the VM. Send /start to it, then a /contact line.'
   }
   'remove' {
     $out = @(Vm "if [ -f $Remote/install-n8n.sh ]; then bash $Remote/install-n8n.sh remove; else echo not installed; fi")

@@ -104,33 +104,6 @@ services:
       - no-new-privileges:true
     logging: *logging
 
-  # Reads the /contact entries of the operator's Telegram bot (Telegram cannot call n8n here: no
-  # public HTTPS address) and hands them to the n8n webhook. Idle until TELEGRAM_BOT_TOKEN is in .env.
-  telegram:
-    image: docker.io/library/node:24.24.0-alpine
-    restart: unless-stopped
-    user: node
-    working_dir: /app
-    command: ["node", "src/telegram-poll.ts"]
-    depends_on:
-      - n8n
-    environment:
-      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
-      FORWARD_URL: http://n8n:5678/webhook/inbound
-      STATE_DIR: /home/node/state
-      TZ: Europe/Paris
-    volumes:
-      - ./engine:/app:ro
-      - telegram-state:/home/node
-    mem_limit: 128m
-    cpus: 0.1
-    read_only: true
-    cap_drop:
-      - ALL
-    security_opt:
-      - no-new-privileges:true
-    logging: *logging
-
 networks:
   engine:
     internal: true
@@ -138,4 +111,3 @@ networks:
 volumes:
   n8n-data:
   engine-data:
-  telegram-state:

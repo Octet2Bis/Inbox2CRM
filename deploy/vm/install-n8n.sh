@@ -7,7 +7,6 @@
 #                                 workflows/ (imported and published). Rerun it after any change.
 #   bash install-n8n.sh check     n8n and engine health, one fictional event sent through n8n
 #                                 (dry run, nothing kept), and the state of what else runs on the VM
-#   bash install-n8n.sh set-telegram-token   read the /contact bot token on stdin, keep it in .env
 #   bash install-n8n.sh remove    stop n8n; its data stays in the Docker volume
 #
 # Nothing else on the VM is changed: no other folder, cron line, pm2 process or service, and no
@@ -209,26 +208,6 @@ PY
   wait_for_n8n
 }
 
-# Reads the /contact bot token on standard input (never on the command line) and keeps it in
-# .env, then starts the poller with it.
-set_telegram_token() {
-  local env="$DIR/.env" token
-  [ -f "$env" ] || die "run install first"
-  IFS= read -r token || true
-  token=$(printf '%s' "$token" | tr -d '\r[:space:]')
-  printf '%s' "$token" | grep -Eq '^[0-9]{5,}:[A-Za-z0-9_-]{30,}$' || die "this does not look like a Telegram bot token"
-  (
-    umask 077
-    grep -v '^TELEGRAM_BOT_TOKEN=' "$env" >"$env.new" || true
-    printf 'TELEGRAM_BOT_TOKEN=%s\n' "$token" >>"$env.new"
-    mv "$env.new" "$env"
-  )
-  note "token kept in .env"
-  "${COMPOSE[@]}" up -d --no-deps --force-recreate telegram >/dev/null 2>&1 || die "the poller did not start"
-  sleep 5
-  "${COMPOSE[@]}" logs --tail 3 telegram | sed 's/^/-- /'
-}
-
 # One fictional event through the n8n webhook to the engine, as a dry run: the engine reads it
 # with an empty memory and keeps nothing.
 send_check_event() {
@@ -304,11 +283,6 @@ case "$ACTION" in
     send_check_event || true
     say "Rest of the VM"
     snapshot
-    say "end"
-    ;;
-  set-telegram-token)
-    say "Telegram /contact bot"
-    set_telegram_token
     say "end"
     ;;
   remove)
