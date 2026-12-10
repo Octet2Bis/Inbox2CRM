@@ -1,0 +1,54 @@
+{
+  "id": "LrRouteInbound01",
+  "name": "Route an inbound event",
+  "active": true,
+  "nodes": [
+    {
+      "id": "3f1c9a52-6a1e-4c55-9d0a-0b7f6d2a4e11",
+      "name": "Inbound event",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 0],
+      "webhookId": "6d0e2f7c-1b9a-4f3e-8c21-5a4b3c2d1e0f",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "inbound",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "8b2d4e61-7c3f-4a90-b1e2-3c4d5e6f7a81",
+      "name": "Engine decides",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [260, 0],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'http://engine:8080/route' + ($json.query.dry === '1' ? '?dry=1' : '') }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "c4e5f6a7-8b9c-4d0e-9f1a-2b3c4d5e6f72",
+      "name": "Answer with the decision",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [520, 0],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Inbound event": { "main": [[{ "node": "Engine decides", "type": "main", "index": 0 }]] },
+    "Engine decides": { "main": [[{ "node": "Answer with the decision", "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1" },
+  "pinData": {}
+}

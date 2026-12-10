@@ -3,11 +3,14 @@
   Installs, checks, opens or stops n8n on the VM, from a Windows PC, over SSH.
 
 .DESCRIPTION
-  install  Sends compose.yml and install-n8n.sh to ~/lead-routing on the VM and runs the install:
-           Docker if missing, then n8n and its task runners, listening on the VM's 127.0.0.1 only.
+  install  Sends compose.yml, install-n8n.sh, the engine code (src, demo settings and companies)
+           and the n8n workflows to ~/lead-routing on the VM and runs the install: Docker if
+           missing, then n8n and its task runners (listening on the VM's 127.0.0.1 only), the
+           engine (reached by n8n only), and the workflows, imported and published. A fictional
+           event is then sent through n8n to the engine as a dry run.
            Prints what already runs on the VM before and after (cron jobs, pm2 processes, last
            write in each home folder), so a job that stopped would show.
-  check    n8n health, and the same picture of the VM. Run it again some time after the install.
+  check    n8n and engine health, the same fictional dry run, and the same picture of the VM.
   open     Opens the n8n editor in the browser through an SSH tunnel (http://localhost:5678).
   remove   Stops n8n. Its data stays on the VM; install starts it again.
 
@@ -71,19 +74,33 @@ Note 'VM: ok'
 
 switch ($Action) {
   'install' {
-    $files = @((Join-Path $PSScriptRoot 'compose.yml'), (Join-Path $PSScriptRoot 'install-n8n.sh'))
-    foreach ($f in $files) { if (-not (Test-Path $f)) { Fail "Missing file: $f" } }
-    Say "Sending compose.yml and install-n8n.sh to ~/$Remote"
-    Note (Vm "mkdir -p $Remote && echo folder ready")
-    scp @opts @files "${target}:$Remote/" 2>&1 | ForEach-Object { Note "$_" }
-    if ($LASTEXITCODE -ne 0) { Fail 'scp failed.' }
+    $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+    # Folder on the VM -> files sent there. The engine gets its code and the fictional demo data only.
+    $send = [ordered]@{
+      "$Remote" = @((Join-Path $PSScriptRoot 'compose.yml'), (Join-Path $PSScriptRoot 'install-n8n.sh'))
+      "$Remote/engine" = @((Join-Path $repo 'package.json'))
+      "$Remote/engine/src" = @(Get-ChildItem (Join-Path $repo 'src') -Filter '*.ts' | ForEach-Object { $_.FullName })
+      "$Remote/engine/config" = @((Join-Path $repo 'config\example.json'))
+      "$Remote/engine/fixtures" = @((Join-Path $repo 'fixtures\companies.json'))
+      "$Remote/workflows" = @(Get-ChildItem (Join-Path $repo 'deploy\n8n') -Filter '*.json' | ForEach-Object { $_.FullName })
+    }
+    foreach ($f in ($send.Values | ForEach-Object { $_ })) { if (-not (Test-Path $f)) { Fail "Missing file: $f" } }
+    Say "Sending the files to ~/$Remote"
+    # Old engine code and workflows are removed first; the folders themselves stay (Docker mounts them).
+    Note (Vm "mkdir -p $Remote/engine/src $Remote/engine/config $Remote/engine/fixtures $Remote/workflows && rm -f $Remote/engine/src/*.ts $Remote/workflows/*.json && echo folders ready")
+    foreach ($dest in $send.Keys) {
+      $files = $send[$dest]
+      scp @opts @files "${target}:$dest/" 2>&1 | ForEach-Object { Note "$_" }
+      if ($LASTEXITCODE -ne 0) { Fail "scp to ~/$dest failed." }
+    }
+    Note "$(($send.Values | ForEach-Object { $_ }).Count) files sent"
     # A Windows checkout can carry CRLF line ends: bash and compose need LF.
     Note (Vm "sed -i 's/\r$//' $Remote/install-n8n.sh $Remote/compose.yml && echo files sent")
-    Say 'Install on the VM: Docker if missing, then n8n (a few minutes the first time)'
+    Say 'Install on the VM: Docker if missing, then n8n, the engine and the workflows (a few minutes the first time)'
     $out = @(Vm "bash $Remote/install-n8n.sh install")
     Note $out
     if (-not ($out -match '^== end')) { Fail 'The install did not reach its end: see the lines above.' }
-    Done 'n8n runs on the VM. Compare the Before and After lines above.'
+    Done 'n8n and the engine run on the VM. Compare the Before and After lines above.'
   }
   'check' {
     $out = @(Vm "if [ -f $Remote/install-n8n.sh ]; then bash $Remote/install-n8n.sh check; else echo not installed yet; fi")

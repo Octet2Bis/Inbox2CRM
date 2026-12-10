@@ -57,3 +57,39 @@ test('shell and Compose files keep Unix line ends on a Windows checkout', () => 
   assert.match(attributes, /^\*\.sh text eol=lf$/m);
   assert.match(attributes, /^\*\.yml text eol=lf$/m);
 });
+
+/** The lines of one service in compose.yml, up to the next service or top-level key. */
+const service = (name: string) => compose.match(new RegExp(`^ {2}${name}:\\n((?: {4}.*\\n|\\n)*)`, 'm'))?.[1] ?? '';
+
+test('the engine runs an exact Node version, with its code read-only', () => {
+  const engine = service('engine');
+  const tag = engine.match(/image: docker\.io\/library\/node:(\S+)/)?.[1];
+  assert.match(tag ?? '', /^\d+\.\d+\.\d+-alpine$/, 'an exact Node version');
+  assert.ok(Number(tag!.split('.')[0]) >= 22, 'Node 22.18 or later reads .ts files');
+  assert.match(engine, /- \.\/engine:\/app:ro$/m);
+  assert.match(engine, /read_only: true/);
+});
+
+test('only n8n reaches the engine, and the engine reaches nothing outside', () => {
+  assert.doesNotMatch(service('engine'), /ports:/, 'no port published');
+  assert.match(compose, /^networks:\n {2}engine:\n {4}internal: true$/m);
+  assert.match(service('engine'), /networks:\n {6}- engine\n/);
+  assert.match(service('n8n'), /networks:\n {6}- default\n {6}- engine\n/);
+  assert.doesNotMatch(service('runners'), /- engine/, 'Code nodes run in the runners and cannot call the engine');
+});
+
+test('every workflow sent to n8n has a fixed id and calls the engine by its service name', () => {
+  assert.match(service('n8n'), /- \.\/workflows:\/workflows:ro$/m);
+  const files = readdirSync(root + 'deploy/n8n').filter((f) => f.endsWith('.json'));
+  assert.ok(files.length > 0);
+  for (const file of files) {
+    const flow = JSON.parse(read(`deploy/n8n/${file}`));
+    assert.match(flow.id, /^[A-Za-z0-9]{16}$/, `${file}: id`);
+    const text = JSON.stringify(flow.nodes);
+    assert.match(text, /http:\/\/engine:8080\/route/, `${file}: engine URL`);
+    for (const [from, to] of Object.entries(flow.connections as Record<string, { main: Array<Array<{ node: string }>> }>)) {
+      assert.ok(flow.nodes.some((n: { name: string }) => n.name === from), `${file}: ${from}`);
+      for (const link of to.main.flat()) assert.ok(flow.nodes.some((n: { name: string }) => n.name === link.node), `${file}: ${link.node}`);
+    }
+  }
+});
