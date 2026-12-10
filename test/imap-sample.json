@@ -1,0 +1,44 @@
+{
+  "headers": {
+    "return-path": "Return-Path: <camille.rousseau@brindle-labs.example>",
+    "received": "Received: from mail.example (HELO mail.example); Thu Dec 10 10:33:49 GMT 2026",
+    "from": "From: Camille Rousseau <camille.rousseau@brindle-labs.example>",
+    "to": "To: inbox@ops.example",
+    "subject": "Subject: Growth Ops Manager =?utf-8?b?4oCT?= full remote",
+    "message-id": "Message-ID: <t1@brindle-labs.example>",
+    "in-reply-to": "In-Reply-To: <out-001@ops.example>",
+    "auto-submitted": "Auto-Submitted: no",
+    "mime-version": "MIME-Version: 1.0",
+    "content-type": "Content-Type: multipart/alternative;\r\n boundary=\"===============7154538913430613166==\""
+  },
+  "html": "<p>Bonjour,</p><p>Brindle Labs recrute</p>\n",
+  "text": "Bonjour,\n\nBrindle Labs recrute en full remote depuis l’Europe, 50 k€.\n\nCamille\n",
+  "textAsHtml": "<p>Bonjour,</p><p>Brindle Labs recrute en full remote depuis l&rsquo;Europe, 50 k&euro;.</p><p>Camille</p>",
+  "subject": "Growth Ops Manager – full remote",
+  "to": {
+    "value": [
+      {
+        "address": "inbox@ops.example",
+        "name": ""
+      }
+    ],
+    "html": "<span class=\"mp_address_group\"><a href=\"mailto:inbox@ops.example\" class=\"mp_address_email\">inbox@ops.example</a></span>",
+    "text": "inbox@ops.example"
+  },
+  "from": {
+    "value": [
+      {
+        "address": "camille.rousseau@brindle-labs.example",
+        "name": "Camille Rousseau"
+      }
+    ],
+    "html": "<span class=\"mp_address_group\"><span class=\"mp_address_name\">Camille Rousseau</span> &lt;<a href=\"mailto:camille.rousseau@brindle-labs.example\" class=\"mp_address_email\">camille.rousseau@brindle-labs.example</a>&gt;</span>",
+    "text": "\"Camille Rousseau\" <camille.rousseau@brindle-labs.example>"
+  },
+  "messageId": "<t1@brindle-labs.example>",
+  "inReplyTo": "<out-001@ops.example>",
+  "attributes": {
+    "uid": 1
+  },
+  "date": "2026-12-10T10:33:49.000Z"
+}

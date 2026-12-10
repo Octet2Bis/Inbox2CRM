@@ -1,0 +1,42 @@
+{
+  "id": "LrReadInbox00001",
+  "name": "Read the dedicated mailbox",
+  "active": false,
+  "nodes": [
+    {
+      "id": "0a6f2c1e-5b4d-4e3a-9c8b-7d6e5f4a3b21",
+      "name": "New mail",
+      "type": "n8n-nodes-base.emailReadImap",
+      "typeVersion": 2.1,
+      "position": [0, 0],
+      "parameters": {
+        "mailbox": "INBOX",
+        "postProcessAction": "read",
+        "format": "resolved",
+        "downloadAttachments": true,
+        "options": {}
+      },
+      "credentials": { "imap": { "id": "", "name": "Gmail IMAP lead routing" } }
+    },
+    {
+      "id": "1b7a3d2f-6c5e-4f4b-8d9c-8e7f6a5b4c32",
+      "name": "Engine decides",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [260, 0],
+      "parameters": {
+        "method": "POST",
+        "url": "http://engine:8080/route/imap",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ mail: $json, attachments: Object.values($binary ?? {}).map((b) => b.fileName).filter(Boolean) }) }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "New mail": { "main": [[{ "node": "Engine decides", "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1" },
+  "pinData": {}
+}

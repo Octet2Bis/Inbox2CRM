@@ -93,3 +93,18 @@ test('every workflow sent to n8n has a fixed id and calls the engine by its serv
     }
   }
 });
+
+test('the Telegram poller takes its token from .env and reaches n8n only', () => {
+  const poller = service('telegram');
+  assert.match(poller, /TELEGRAM_BOT_TOKEN: \$\{TELEGRAM_BOT_TOKEN:-\}/, 'optional: the poller waits idle without it');
+  assert.doesNotMatch(poller, /ports:|- engine/);
+  assert.match(poller, /FORWARD_URL: http:\/\/n8n:5678\/webhook\/inbound/);
+});
+
+test('only workflows listed in publish.txt are switched on, and they exist', () => {
+  const ids = read('deploy/n8n/publish.txt').split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
+  const flows = readdirSync(root + 'deploy/n8n').filter((f) => f.endsWith('.json')).map((f) => JSON.parse(read(`deploy/n8n/${f}`)));
+  for (const id of ids) assert.ok(flows.some((f) => f.id === id), `${id} listed but missing`);
+  const inbox = flows.find((f) => f.id === 'LrReadInbox00001');
+  assert.ok(inbox && !ids.includes(inbox.id), 'the mailbox workflow stays off until the operator says so');
+});

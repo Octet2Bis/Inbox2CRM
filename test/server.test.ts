@@ -82,3 +82,27 @@ test('the HTTP routes answer with a decision, or a plain error', async () => {
     server.close();
   }
 });
+
+test('a mail as the n8n IMAP trigger gives it becomes an event the chain reads', async () => {
+  const { eventFromImap } = await import('../src/n8n-input.ts');
+  const item = JSON.parse(readFileSync(fileURLToPath(new URL('./imap-sample.json', import.meta.url)), 'utf8'));
+  const event = eventFromImap(item, ['offre.pdf']);
+  assert.equal(event.from.email, 'camille.rousseau@brindle-labs.example');
+  assert.equal(event.from.name, 'Camille Rousseau');
+  assert.equal(event.subject, 'Growth Ops Manager – full remote');
+  assert.equal(event.received_at, '2026-12-10T10:33:49.000Z');
+  assert.equal(event.headers['message-id'], '<t1@brindle-labs.example>');
+  assert.equal(event.headers['in-reply-to'], '<out-001@ops.example>');
+  assert.equal(event.headers['auto-submitted'], 'no');
+  assert.match(event.headers['content-type'], /^multipart\/alternative; boundary=/, 'folded header unfolded, name removed');
+  assert.match(event.body, /^Bonjour,\n\nBrindle Labs recrute/);
+  assert.deepEqual(event.attachments, ['offre.pdf']);
+  assert.equal(eventFromImap(item).id, event.id, 'the same mail read twice keeps its id');
+
+  const htmlOnly = eventFromImap({ ...item, text: undefined, html: '<p>Bonjour,</p><p>Un poste &amp; un call</p>' });
+  assert.equal(htmlOnly.body, 'Bonjour,\nUn poste & un call');
+
+  const engine = new Engine(config, companies, null);
+  const decision = engine.route(event).decision;
+  assert.equal(decision.company, 'brindle-labs.example');
+});

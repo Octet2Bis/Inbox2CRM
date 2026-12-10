@@ -7,6 +7,7 @@
 #                                 workflows/ (imported and published). Rerun it after any change.
 #   bash install-n8n.sh check     n8n and engine health, one fictional event sent through n8n
 #                                 (dry run, nothing kept), and the state of what else runs on the VM
+#   bash install-n8n.sh set-telegram-token   read the /contact bot token on stdin, keep it in .env
 #   bash install-n8n.sh remove    stop n8n; its data stays in the Docker volume
 #
 # Nothing else on the VM is changed: no other folder, cron line, pm2 process or service, and no
@@ -161,23 +162,71 @@ show_engine() {
   fi
 }
 
-# Each workflows/*.json is imported (same id: replaced, not duplicated) and published; n8n is
-# restarted once so that it serves the published versions.
+# Each workflows/*.json is imported (same id: replaced, not duplicated). A node that names a
+# credential gets the id of the credential with that name saved in n8n, when there is one. Only
+# the ids listed in workflows/publish.txt are published; the others stay off. n8n is restarted
+# once so that it serves the published versions.
 import_workflows() {
-  local f id count=0
+  local f id count=0 creds patched
+  creds=$("${COMPOSE[@]}" exec -T n8n sh -c 'n8n export:credentials --all --output=/tmp/lr-creds.json >/dev/null 2>&1 && cat /tmp/lr-creds.json; rm -f /tmp/lr-creds.json' 2>/dev/null || true)
+  [ -n "$creds" ] || creds='[]'
   for f in "$DIR"/workflows/*.json; do
     [ -f "$f" ] || continue
     id=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["id"])' "$f") || die "no id in $f"
-    "${COMPOSE[@]}" exec -T n8n n8n import:workflow --input="/workflows/$(basename "$f")" >/dev/null 2>&1 ||
+    patched=$(CREDS="$creds" python3 - "$f" 2>"$DIR/.import-notes" <<'PY'
+import json, os, sys
+flow = json.load(open(sys.argv[1]))
+saved = {(c.get("type"), c.get("name")): c.get("id") for c in json.loads(os.environ.get("CREDS") or "[]")}
+missing = []
+for node in flow.get("nodes", []):
+    for kind, ref in (node.get("credentials") or {}).items():
+        found = saved.get((kind, ref.get("name")))
+        if found:
+            ref["id"] = found
+        else:
+            missing.append(ref.get("name"))
+print(json.dumps(flow))
+for name in missing:
+    print("missing credential: %s" % name, file=sys.stderr)
+PY
+) || die "could not read $(basename "$f")"
+    sed 's/^/-- /' "$DIR/.import-notes"
+    printf '%s' "$patched" | "${COMPOSE[@]}" exec -T n8n sh -c 'cat > /tmp/lr-workflow.json && n8n import:workflow --input=/tmp/lr-workflow.json >/dev/null 2>&1; s=$?; rm -f /tmp/lr-workflow.json; exit $s' ||
       die "n8n could not import $(basename "$f")"
-    "${COMPOSE[@]}" exec -T n8n n8n publish:workflow --id="$id" >/dev/null 2>&1 ||
-      die "n8n could not publish $(basename "$f")"
-    note "workflow $(basename "$f" .json) imported and published"
+    if grep -qx "$id" "$DIR/workflows/publish.txt" 2>/dev/null; then
+      [ -s "$DIR/.import-notes" ] && die "$(basename "$f") is to be published but a credential is missing in n8n"
+      "${COMPOSE[@]}" exec -T n8n n8n publish:workflow --id="$id" >/dev/null 2>&1 ||
+        die "n8n could not publish $(basename "$f")"
+      note "workflow $(basename "$f" .json) imported and published"
+    else
+      note "workflow $(basename "$f" .json) imported, left off"
+    fi
     count=$((count + 1))
   done
+  rm -f "$DIR/.import-notes"
   [ "$count" -gt 0 ] || { note "no workflow to import"; return; }
   "${COMPOSE[@]}" restart n8n >/dev/null
   wait_for_n8n
+}
+
+# Reads the /contact bot token on standard input (never on the command line) and keeps it in
+# .env, then starts the poller with it.
+set_telegram_token() {
+  local env="$DIR/.env" token
+  [ -f "$env" ] || die "run install first"
+  IFS= read -r token || true
+  token=$(printf '%s' "$token" | tr -d '\r[:space:]')
+  printf '%s' "$token" | grep -Eq '^[0-9]{5,}:[A-Za-z0-9_-]{30,}$' || die "this does not look like a Telegram bot token"
+  (
+    umask 077
+    grep -v '^TELEGRAM_BOT_TOKEN=' "$env" >"$env.new" || true
+    printf 'TELEGRAM_BOT_TOKEN=%s\n' "$token" >>"$env.new"
+    mv "$env.new" "$env"
+  )
+  note "token kept in .env"
+  "${COMPOSE[@]}" up -d --no-deps --force-recreate telegram >/dev/null 2>&1 || die "the poller did not start"
+  sleep 5
+  "${COMPOSE[@]}" logs --tail 3 telegram | sed 's/^/-- /'
 }
 
 # One fictional event through the n8n webhook to the engine, as a dry run: the engine reads it
@@ -255,6 +304,11 @@ case "$ACTION" in
     send_check_event || true
     say "Rest of the VM"
     snapshot
+    say "end"
+    ;;
+  set-telegram-token)
+    say "Telegram /contact bot"
+    set_telegram_token
     say "end"
     ;;
   remove)

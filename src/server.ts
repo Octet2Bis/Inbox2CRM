@@ -11,6 +11,7 @@
 //   GET  /healthz   {"ok":true,...}
 //   POST /route     an inbound event (src/model.ts) -> its decision
 //   POST /route?dry=1  the same, read with an empty memory and neither kept nor journaled (checks)
+//   POST /route/imap  {mail, attachments}: one item of the n8n IMAP trigger (src/n8n-input.ts) -> its decision
 //   POST /outbound  a first prospecting email that was sent, so that its replies are matched
 //
 // Every event and first email accepted is appended to DATA_DIR/journal.jsonl. On start, the
@@ -24,6 +25,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadConfig, type Config } from './config.ts';
 import type { CompanyReference, InboundEvent, OutboundMessage } from './model.ts';
+import { eventFromImap, imapProblem, type ImapItem } from './n8n-input.ts';
 import { Router, type Decision } from './route.ts';
 
 type Entry = { kind: 'event'; data: InboundEvent } | { kind: 'outbound'; data: OutboundMessage };
@@ -168,6 +170,17 @@ export function handler(engine: Engine) {
         if (problem) return send(res, 400, { error: problem });
         if (new URLSearchParams(query).get('dry') === '1') return send(res, 200, { ...engine.dryRun(body as InboundEvent), dry_run: true });
         const { decision, repeat } = engine.route(body as InboundEvent);
+        return send(res, 200, { ...decision, repeat });
+      }
+      if (req.method === 'POST' && path === '/route/imap') {
+        const body = await readBody(req);
+        const problem = imapProblem(body);
+        if (problem) return send(res, 400, { error: problem });
+        const { mail, attachments } = body as { mail: ImapItem; attachments?: unknown };
+        const names = Array.isArray(attachments) ? attachments.filter((a): a is string => typeof a === 'string') : [];
+        const event = eventFromImap(mail, names);
+        if (new URLSearchParams(query).get('dry') === '1') return send(res, 200, { ...engine.dryRun(event), dry_run: true });
+        const { decision, repeat } = engine.route(event);
         return send(res, 200, { ...decision, repeat });
       }
       if (req.method === 'POST' && path === '/outbound') {
