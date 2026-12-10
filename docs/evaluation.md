@@ -300,5 +300,3 @@ These differences are not fixed in the commit that measured them. Fixing them ma
 ## After set 3
 
 The set-3 differences were fixed afterwards: more opt-out wordings, with the quoted message of a reply no longer read (it often holds the opt-out notice of the first email, which would turn every reply into an opt-out); English out-of-office wording; hybrid written as remote days; agencies working "pour le compte de" a client, remembered for their later messages; "not now" wordings; confirmed calls; times written "14:30". The demo list of cities in the region was made longer. The m017 label was not changed. Set 3 is a seen set from then on.
-
-The next measure is meant to come from real traffic during a first week of use, reviewed by hand, rather than from a fourth set written by the same person.
