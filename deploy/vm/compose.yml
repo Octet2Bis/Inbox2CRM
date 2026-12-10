@@ -80,6 +80,8 @@ services:
     command: ["node", "src/server.ts"]
     environment:
       PORT: "8080"
+      # Reached by n8n on the internal network only; no port is published.
+      HOST: 0.0.0.0
       DATA_DIR: /home/node/data
       # Fictional demo settings and companies until the operator's own are in .local/.
       CONFIG_PATH: /app/config/example.json

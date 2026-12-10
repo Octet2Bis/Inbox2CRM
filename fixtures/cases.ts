@@ -4,8 +4,8 @@
 // `contact` cluster, so it never has to be typed twice.
 
 import type { InboundEvent } from '../src/model.ts';
-import { at, bounce, email, expect, linkedin, mailing, noise, NOISE_NOTE, reply, telegram, type Expected } from './helpers.ts';
-import { OPERATOR, OUTBOUND } from './world.ts';
+import { at, bounce, email, expect, linkedin, mailing, noise, reply, telegram, type Expected } from './helpers.ts';
+import { OPERATOR } from './world.ts';
 
 export type { Expected };
 export interface Case {
