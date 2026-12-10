@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { EVENT_TYPES, QUEUES, type InboundEvent, type Label } from '../src/model.ts';
+import { EVENT_TYPES, QUEUES, type InboundEvent } from '../src/model.ts';
 import { buildFixtures, renderFiles } from '../fixtures/build.ts';
 import { COMPANIES, OUTBOUND } from '../fixtures/world.ts';
 

@@ -2,7 +2,7 @@
 //   node src/server.ts
 // Settings come from the environment:
 //   PORT            port to listen on (default 8080)
-//   HOST            address to listen on (default 0.0.0.0, inside its container)
+//   HOST            address to listen on (default 127.0.0.1; the container sets 0.0.0.0 on its private network)
 //   DATA_DIR        folder of the journal (default ./data)
 //   CONFIG_PATH     settings (default config/example.json, the fictional demo)
 //   COMPANIES_PATH  reference list of companies (default fixtures/companies.json, fictional)
@@ -205,7 +205,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const companies = JSON.parse(readFileSync(process.env.COMPANIES_PATH ?? root('fixtures/companies.json'), 'utf8')) as CompanyReference[];
   const engine = new Engine(config, companies, process.env.DATA_DIR ?? root('data'));
   const port = Number(process.env.PORT ?? 8080);
-  const host = process.env.HOST ?? '0.0.0.0';
+  const host = process.env.HOST ?? '127.0.0.1';
   const server = createServer(handler(engine));
   server.listen(port, host, () => {
     const { events, outbound, skipped } = engine.counts;

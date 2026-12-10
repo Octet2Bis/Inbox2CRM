@@ -233,7 +233,8 @@ export class HttpHubSpot implements HubSpotApi {
         body: body === undefined ? undefined : JSON.stringify(body),
       });
       if (response.status === 429 && attempt < 3) {
-        await new Promise((resolve) => setTimeout(resolve, Number(response.headers.get('retry-after') ?? 1) * 1000));
+        const wait = Number(response.headers.get('retry-after'));
+        await new Promise((resolve) => setTimeout(resolve, (Number.isFinite(wait) && wait > 0 ? wait : 1) * 1000));
         continue;
       }
       if (response.status === 404 && missing !== undefined) return missing;
