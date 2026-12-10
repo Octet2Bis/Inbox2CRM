@@ -1,4 +1,4 @@
-// Offline evaluation on a held-out set (fixtures/holdout/, fixtures/holdout-2/),
+// Offline evaluation on a held-out set (fixtures/holdout/, fixtures/holdout-2/, fixtures/holdout-3/),
 // labelled and committed before the chain was first run on it. The chain is
 // compared with a simple routing (src/baseline.ts); its agreement on the main
 // set, which the rules were written with, is shown for reference.
@@ -24,7 +24,7 @@ export interface Evaluation {
   main: ReplayResult;
 }
 
-export const SETS = ['holdout', 'holdout-2'] as const;
+export const SETS = ['holdout', 'holdout-2', 'holdout-3'] as const;
 export type HeldOutSet = (typeof SETS)[number];
 
 export function evaluate(config: Config = loadConfig(fileURLToPath(new URL('../config/example.json', import.meta.url))), set: HeldOutSet = 'holdout'): Evaluation {

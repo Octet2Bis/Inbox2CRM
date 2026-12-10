@@ -1,8 +1,8 @@
-// Writes the fixture files from cases.ts, holdout.ts, holdout-2.ts and world.ts.
+// Writes the fixture files from cases.ts, holdout.ts, holdout-2.ts, holdout-3.ts and world.ts.
 //   node fixtures/build.ts          write the files
 //   node fixtures/build.ts --check  exit 1 if the files on disk differ
 // Output is sorted by received_at and fully deterministic.
-// The held-out sets go to fixtures/holdout/ and fixtures/holdout-2/, apart from the main set.
+// The held-out sets go to fixtures/holdout/, fixtures/holdout-2/ and fixtures/holdout-3/, apart from the main set.
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -11,6 +11,7 @@ import type { InboundEvent, Label } from '../src/model.ts';
 import { CASES, type Case } from './cases.ts';
 import { HOLDOUT, HOLDOUT_OUTBOUND } from './holdout.ts';
 import { HOLDOUT_2, HOLDOUT_2_OUTBOUND } from './holdout-2.ts';
+import { HOLDOUT_3, HOLDOUT_3_OUTBOUND } from './holdout-3.ts';
 import { COMPANIES, OUTBOUND } from './world.ts';
 
 export interface Fixtures {
@@ -54,6 +55,7 @@ export function renderFiles(): Record<string, string> {
   const { events, labels } = buildFixtures();
   const holdout = buildFixtures(HOLDOUT);
   const holdout2 = buildFixtures(HOLDOUT_2);
+  const holdout3 = buildFixtures(HOLDOUT_3);
   return {
     'events.jsonl': jsonl(events),
     'labels.jsonl': jsonl(labels),
@@ -65,6 +67,9 @@ export function renderFiles(): Record<string, string> {
     'holdout-2/events.jsonl': jsonl(holdout2.events),
     'holdout-2/labels.jsonl': jsonl(holdout2.labels),
     'holdout-2/outbound.jsonl': jsonl(HOLDOUT_2_OUTBOUND),
+    'holdout-3/events.jsonl': jsonl(holdout3.events),
+    'holdout-3/labels.jsonl': jsonl(holdout3.labels),
+    'holdout-3/outbound.jsonl': jsonl(HOLDOUT_3_OUTBOUND),
   };
 }
 

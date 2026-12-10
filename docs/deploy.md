@@ -56,4 +56,4 @@ On a throwaway Linux machine (x86, Docker 29), with stand-ins for `ssh` and `scp
 - the tunnel of `-Action open` reaches n8n, and closes when Enter is pressed;
 - the address never appears in the console or the report; a VM that does not answer gives a plain message.
 
-Not yet run on the VM itself (ARM, Ubuntu): that is the next step.
+On the VM itself (ARM, Ubuntu), run by the operator from the PC: the install went through, and a `check` the next morning showed n8n answering, the cron job of the radar still writing, and the two pm2 processes online with no restart. The same check showed the pm2 boot unit in a failed state since a date before the install; the operator saved the pm2 process list and reset the unit, which restarts nothing. Whether the processes come back after a VM restart is only known at the next restart.

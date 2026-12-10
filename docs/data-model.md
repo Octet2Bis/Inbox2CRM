@@ -81,7 +81,7 @@ All dates are in Europe/Paris. A due date that falls on a weekend moves to the n
 
 `duplicate_of` is not typed by hand: it is derived from the contact cluster, and points to the first event of the same person.
 
-`fixtures/holdout.ts` (42 events) and `fixtures/holdout-2.ts` (41 events) are held-out sets with their own first prospecting emails, each written after the rules it measures were frozen and labelled before the chain was run on it. They are written to `fixtures/holdout/` and `fixtures/holdout-2/` and only read by the evaluation ([evaluation.md](evaluation.md)).
+`fixtures/holdout.ts` (42 events), `fixtures/holdout-2.ts` (41 events) and `fixtures/holdout-3.ts` (43 events) are held-out sets with their own first prospecting emails, each written after the rules it measures were frozen and labelled before the chain was run on it. They are written to `fixtures/holdout/`, `fixtures/holdout-2/` and `fixtures/holdout-3/` and only read by the evaluation ([evaluation.md](evaluation.md)).
 
 The set covers recruiter emails (in-house and agencies), LinkedIn notifications, replies to prospecting (positive, not now, referral, opt-out, out of office, bounce, third party), quick entries, mailings, and harder cases: forwarded messages, an address change after a rebrand, a message delivered twice, a scam, an empty body with an attachment, a contact who opted out and then wrote back.
 

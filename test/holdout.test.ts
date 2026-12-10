@@ -10,6 +10,7 @@ import { buildFixtures } from '../fixtures/build.ts';
 import { CASES, type Case } from '../fixtures/cases.ts';
 import { HOLDOUT, HOLDOUT_OUTBOUND } from '../fixtures/holdout.ts';
 import { HOLDOUT_2, HOLDOUT_2_OUTBOUND } from '../fixtures/holdout-2.ts';
+import { HOLDOUT_3, HOLDOUT_3_OUTBOUND } from '../fixtures/holdout-3.ts';
 import { COMPANIES } from '../fixtures/world.ts';
 
 const companyKeys = new Set(COMPANIES.map((c) => c.key));
@@ -21,6 +22,7 @@ const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').t
 const SETS: Array<{ name: string; cases: Case[]; outbound: OutboundMessage[]; size: number }> = [
   { name: 'holdout', cases: HOLDOUT, outbound: HOLDOUT_OUTBOUND, size: 42 },
   { name: 'holdout-2', cases: HOLDOUT_2, outbound: HOLDOUT_2_OUTBOUND, size: 41 },
+  { name: 'holdout-3', cases: HOLDOUT_3, outbound: HOLDOUT_3_OUTBOUND, size: 43 },
 ];
 
 test('held-out ids are apart from the main set and from each other', () => {

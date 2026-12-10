@@ -28,7 +28,7 @@ test('the simple routing follows its seven rules', () => {
 });
 
 test('the evaluation reads each held-out set and reports both routings', () => {
-  for (const [set, size] of [['holdout', 42], ['holdout-2', 41]] as const) {
+  for (const [set, size] of [['holdout', 42], ['holdout-2', 41], ['holdout-3', 43]] as const) {
     const result = evaluate(config, set);
     assert.equal(result.labels.length, size);
     assert.equal(result.chain.decisions.length, size);

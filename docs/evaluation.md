@@ -1,13 +1,13 @@
 # Offline evaluation
 
-The replay (`npm run replay`) shows that the chain follows the labels of the 100 events its rules were written with. It does not show how the rules do on messages they have never seen. This page measures that on two sets kept apart, each written after the rules it measures were frozen.
+The replay (`npm run replay`) shows that the chain follows the labels of the 100 events its rules were written with. It does not show how the rules do on messages they have never seen. This page measures that on three sets kept apart, each written after the rules it measures were frozen.
 
 ## How the held-out sets were made
 
 - Each set is fictional and labelled by hand from [routing.md](routing.md) and [data-model.md](data-model.md), with the conventions of the main set.
 - Each set has its own first prospecting emails, so that replies, out-of-office messages and bounces arrive while the sequences run.
 - Each set was committed before the chain was run on it. The results below come from that first run: no rule and no label changed between the commit and the run.
-- Set 1 (`fixtures/holdout.ts`, 42 events, commit `5ce9a24`) measures the rules of `19802f0`. Set 2 (`fixtures/holdout-2.ts`, 41 events, commit `cd8bbcf`) measures the rules of `e203cb7`, which fixed what set 1 found.
+- Set 1 (`fixtures/holdout.ts`, 42 events, commit `5ce9a24`) measures the rules of `19802f0`. Set 2 (`fixtures/holdout-2.ts`, 41 events, commit `cd8bbcf`) measures the rules of `e203cb7`, which fixed what set 1 found. Set 3 (`fixtures/holdout-3.ts`, 43 events) measures the rules of `63cf058`, which fixed what set 2 found.
 - Both hold cases with no equivalent in the main set: companies outside the reference list, agencies the chain does not know, wordings in other forms, acknowledgements and opt-outs in English.
 
 The same person wrote the rules and the labels, so both follow the same reading of the documentation; set 2 was also written after reading the results of set 1. With about 40 events, one event moves a ratio a lot, so results are given as counts.
@@ -197,3 +197,13 @@ The differences found on set 2 are not fixed in the commit that measured them. F
 The six set-2 differences were fixed afterwards (a polite no, an English acknowledgement counting in weeks, "je me permets de revenir vers vous" with a dated call, a salary written in full, a company named without its domain, a front-desk reply). Sets 1 and 2 are seen sets from then on: their scores no longer measure anything, and the fixes are measured on set 3 below.
 
 One set-1 label disagrees with a rule chosen after that set was frozen: h010 (an agency outside the reference list, client unnamed, "full remote" with no region) is labelled with the place known, while the rule documented in [routing.md](routing.md) asks for the place when the company is not a European company of the reference list. The label is left as it was frozen.
+
+## Set 3, rules of 63cf058
+
+Written after the set-2 fixes and labelled before the chain was run on it. It holds new wordings for the cases fixed after set 2 (a polite no, an acknowledgement counting in days, a recruiter writing again, salaries in full, companies named without a domain, a shared reply address) and cases not seen in the earlier sets: a required right to work in the UK, a role outside the configured families, a city in the region that is not in the configured list, a hiring manager writing after the recruiter, a "not now" sent through LinkedIn.
+
+<!-- results:holdout-3:start -->
+Not run yet.
+<!-- results:holdout-3:end -->
+
+Run with `npm run evaluate -- --set holdout-3`.
