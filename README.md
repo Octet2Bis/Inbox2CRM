@@ -14,7 +14,7 @@ Only fictional data is used in this repository.
 | Deadlines and alerts on Telegram: daily summary, new urgent task, task late | written and checked offline; first run with a real bot next |
 | n8n on the VM: Docker, editor reached through an SSH tunnel, the jobs already on the VM left as they are | installed on the VM; the jobs already running there were checked before and after ([docs/deploy.md](docs/deploy.md)) |
 | n8n workflow calling the chain | to do |
-| Offline evaluation on held-out sets (42, 41 and 43 events), against a simple routing | first two sets measured, results and differences in [docs/evaluation.md](docs/evaluation.md); third set written and labelled, not run yet |
+| Offline evaluation on held-out sets (42, 41 and 43 events), against a simple routing | done: results and the differences found in [docs/evaluation.md](docs/evaluation.md) |
 
 ## Run
 

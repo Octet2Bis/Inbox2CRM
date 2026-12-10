@@ -7,7 +7,7 @@ The replay (`npm run replay`) shows that the chain follows the labels of the 100
 - Each set is fictional and labelled by hand from [routing.md](routing.md) and [data-model.md](data-model.md), with the conventions of the main set.
 - Each set has its own first prospecting emails, so that replies, out-of-office messages and bounces arrive while the sequences run.
 - Each set was committed before the chain was run on it. The results below come from that first run: no rule and no label changed between the commit and the run.
-- Set 1 (`fixtures/holdout.ts`, 42 events, commit `5ce9a24`) measures the rules of `19802f0`. Set 2 (`fixtures/holdout-2.ts`, 41 events, commit `cd8bbcf`) measures the rules of `e203cb7`, which fixed what set 1 found. Set 3 (`fixtures/holdout-3.ts`, 43 events) measures the rules of `63cf058`, which fixed what set 2 found.
+- Set 1 (`fixtures/holdout.ts`, 42 events, commit `5ce9a24`) measures the rules of `19802f0`. Set 2 (`fixtures/holdout-2.ts`, 41 events, commit `cd8bbcf`) measures the rules of `e203cb7`, which fixed what set 1 found. Set 3 (`fixtures/holdout-3.ts`, 43 events, commit `61ddee4`) measures the rules of `63cf058`, which fixed what set 2 found.
 - Both hold cases with no equivalent in the main set: companies outside the reference list, agencies the chain does not know, wordings in other forms, acknowledgements and opt-outs in English.
 
 The same person wrote the rules and the labels, so both follow the same reading of the documentation; set 2 was also written after reading the results of set 1. With about 40 events, one event moves a ratio a lot, so results are given as counts.
@@ -203,7 +203,96 @@ One set-1 label disagrees with a rule chosen after that set was frozen: h010 (an
 Written after the set-2 fixes and labelled before the chain was run on it. It holds new wordings for the cases fixed after set 2 (a polite no, an acknowledgement counting in days, a recruiter writing again, salaries in full, companies named without a domain, a shared reply address) and cases not seen in the earlier sets: a required right to work in the UK, a role outside the configured families, a city in the region that is not in the configured list, a hiring manager writing after the recruiter, a "not now" sent through LinkedIn.
 
 <!-- results:holdout-3:start -->
-Not run yet.
+Held-out set: 43 events.
+
+| Measure | Chain | Simple routing |
+|---|---:|---:|
+| Queue right | 37/43 | 21/43 |
+| "Answer today" events that reach that queue | 14/15 | 14/15 |
+| Events in "answer today" that belong there | 14/18 | 14/30 |
+| Declines found | 3/4 | 0/4 |
+| Events declined that should not be | 0 | 0 |
+| Sequence stops found | 8/8 | 7/8 |
+| Sequence stops that should not be | 0 | 2 |
+| Opt-outs put on the suppression list | 0/1 | 0/1 |
+| Events kept out of the CRM, as labelled | 6/6 | 4/6 |
+| Events written to the CRM, as labelled | 36/37 | 34/37 |
+| Company right | 42/43 | 32/43 |
+| Contact right | 42/43 | 32/43 |
+| Follow-up date right | 6/8 | 1/8 |
+| Type right | 41/43 | not attempted |
+| Missing fields right | 40/43 | not attempted |
+| Flags right (all of them) | 35/43 | not attempted |
+| Earlier event of the same contact right | 43/43 | not attempted |
+
+Queues chosen by the chain:
+
+| Label \ decision | act_today | follow_up | to_qualify | decline | none |
+|---|---:|---:|---:|---:|---:|
+| act_today | 14 | 0 | 1 | 0 | 0 |
+| follow_up | 1 | 6 | 0 | 0 | 1 |
+| to_qualify | 1 | 0 | 6 | 0 | 0 |
+| decline | 1 | 0 | 0 | 3 | 0 |
+| none | 1 | 0 | 0 | 0 | 8 |
+
+Queues chosen by the simple routing:
+
+| Label \ decision | act_today | follow_up | to_qualify | decline | none |
+|---|---:|---:|---:|---:|---:|
+| act_today | 14 | 1 | 0 | 0 | 0 |
+| follow_up | 2 | 3 | 0 | 0 | 3 |
+| to_qualify | 6 | 0 | 0 | 0 | 1 |
+| decline | 4 | 0 | 0 | 0 | 0 |
+| none | 4 | 1 | 0 | 0 | 4 |
+
+Every difference between the chain and the labels:
+
+| Event | Field | Label | Chain |
+|---|---|---|---|
+| m003 | queue | decline | act_today |
+| m003 | flags | hybrid_outside_region | (none) |
+| m004 | queue | to_qualify | act_today |
+| m004 | missing | hiring_company | (none) |
+| m004 | flags | agency | (none) |
+| m023 | flags | stop_sequence, meeting | stop_sequence |
+| m008 | queue | act_today | to_qualify |
+| m008 | missing | (none) | location |
+| m025 | type | prospect_unsubscribe | prospect_reply_positive |
+| m025 | queue | none | act_today |
+| m025 | flags | stop_sequence, suppress | stop_sequence |
+| m027 | type | auto_reply_ooo | noise |
+| m027 | queue | follow_up | none |
+| m027 | crm_write | true | false |
+| m027 | company | pixelforge.example | (none) |
+| m027 | contact | nina-kowalska | (none) |
+| m027 | due | 2027-01-26 | (none) |
+| m027 | flags | shift_sequence | (none) |
+| m020 | queue | follow_up | act_today |
+| m020 | due | 2027-04-01 | (none) |
+| m014 | flags | recruiter_follow_up, interview_invite | recruiter_follow_up |
+| m015 | flags | agency, hiring_company:nordlys.example, interview_invite | interview_invite |
+| m017 | missing | role, location, salary | location, salary |
+| m042 | flags | opted_out_contact_wrote_back | (none) |
+
+For reference, the chain on the main set (100 events, the rules were written with them in view):
+
+| Field | type | queue | crm_write | company | contact | duplicate_of | due | missing | flags |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Right | 100/100 | 100/100 | 100/100 | 100/100 | 100/100 | 100/100 | 100/100 | 100/100 | 100/100 |
 <!-- results:holdout-3:end -->
 
 Run with `npm run evaluate -- --set holdout-3`.
+
+What the differences show:
+
+- **An opt-out worded "Kindly take me off your list" is read as a yes** (m025). The sequence stops, but the address is not put on the suppression list and the reply lands in `act_today`. When the same person writes again three days later (m042), the chain does not know about the opt-out. This is the most serious difference of the three sets: an opt-out has to hold whatever its wording.
+- **An out-of-office reply in English ("I'm out of the office until Monday 25 January") is dropped as noise** (m027). The next step of the sequence is not moved, so it would be sent while the person is away.
+- **Two wordings for a place are missed.** "Based in our Barcelona office with two remote days a week" (m003) is not read as hybrid, so a role outside the region reaches `act_today` instead of being declined. Puteaux (m008) is in Île-de-France but not in the configured list of cities, so the place is asked for: the list of cities in the configuration is a limit of its own.
+- **An agency that writes "je recrute pour le compte d'une scale-up" is not recognised** (m004): the event reaches `act_today` although the client is unknown. When it names its client later with "mon client" (m015), the agency and its client are still missed; the queue is right.
+- **A "not now" sent through LinkedIn is read as a message to answer** (m020): `act_today` instead of a follow-up on 1 April.
+- **Some flags are missed with the queue right:** a confirmed call worded "je vous confirme notre call" (m023, no `meeting`) and a slot asked as "would Friday 15 January at 10:00 work" (m014, no `interview_invite`).
+- **One label is open to question:** for the empty email with an attachment (m017), the label lists the role as missing, but the subject names it ("Marketing Ops"). The chain's reading can be defended. The label is left as it was frozen.
+
+Against the simple routing, the chain's queues are right far more often, it finds three of the four declines with none wrong, and it files almost every event under the right company and contact. Its "answer today" queue holds four events that belong elsewhere (m003, m004, m020, m025), against sixteen for the simple routing.
+
+These differences are not fixed in the commit that measured them. Fixing them makes set 3 a seen set too.
