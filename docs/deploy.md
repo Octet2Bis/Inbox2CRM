@@ -1,6 +1,6 @@
 # n8n and the engine on the VM
 
-The workflows that call the routing chain run in n8n, on a small Linux VM that already runs other jobs (a job radar every 15 minutes, a Telegram bot, a local language model). `deploy/vm/` installs n8n and the routing engine there without touching those jobs, and is driven from a Windows PC over SSH.
+The workflows that call the routing chain run in n8n, on a small Linux VM that may already run other jobs. `deploy/vm/` installs n8n and the routing engine there without touching those jobs, and is driven from a Windows PC over SSH.
 
 ## Files
 
@@ -13,7 +13,7 @@ The workflows that call the routing chain run in n8n, on a small Linux VM that a
 | `deploy/n8n/*.json` | the n8n workflows, imported by the install |
 | `deploy/n8n/publish.txt` | the workflows the install switches on; the others stay off |
 
-On the VM everything lives in `~/lead-routing`: the two files, `engine/` (the code of `src/`, with the fictional demo settings and companies for now), `workflows/`, and `.env` with the keys (written once, never committed).
+On the VM everything lives in `~/lead-routing`: the two files, `engine/` (the code of `src/`, with the fictional demo settings and companies), `workflows/`, and `.env` with the keys (written once, never committed).
 
 ## Choices
 
@@ -55,7 +55,7 @@ To move to another n8n version: change both image tags in `compose.yml`, then ru
 
 At the end of `install`, and on every `check`, one fictional event goes through the n8n webhook to the engine as a dry run: the engine reads it with an empty memory and keeps nothing, so the check never adds to the journal.
 
-## Checked so far
+## How it was checked
 
 On a throwaway Linux machine (x86, Docker 29), with stand-ins for `ssh` and `scp` so that the PowerShell script could run end to end:
 
@@ -65,8 +65,6 @@ On a throwaway Linux machine (x86, Docker 29), with stand-ins for `ssh` and `scp
 - the tunnel of `-Action open` reaches n8n, and closes when Enter is pressed;
 - the address never appears in the console or the report; a VM that does not answer gives a plain message.
 
-On the VM itself (ARM, Ubuntu), run by the operator from the PC: the install went through, and a `check` the next morning showed n8n answering, the cron job of the radar still writing, and the two pm2 processes online with no restart. The same check showed the pm2 boot unit in a failed state since a date before the install; the operator saved the pm2 process list and reset the unit, which restarts nothing. Whether the processes come back after a VM restart is only known at the next restart.
-
 Then the engine, on the same throwaway machine (2026-12-10), from files with Windows line ends:
 
 - `install` over the running n8n: the engine starts and answers, the workflow is imported and published, and the fictional event comes back through n8n with its decision;
@@ -74,7 +72,5 @@ Then the engine, on the same throwaway machine (2026-12-10), from files with Win
 - an event routed through n8n is still known after the engine restarts (the same id returns `"repeat": true`);
 - from the runners container the engine is not found, and from the engine the internet is not reachable;
 - `check` shows the engine and the dry run.
-
-The engine was then run on the VM by the operator: the fictional event came back through n8n with its decision, and the jobs already there kept running.
 
 Then the reading of a mail as n8n gives it, on the throwaway machine (2026-12-10), with a local test mail server: a mail with an attachment, read by n8n's IMAP trigger, reached the engine as an event (sender, subject, date, Message-ID, attachment name). The item captured there is `test/imap-sample.json`. A test workflow was used for this; the demo itself ships none, since it would need a real mailbox.

@@ -1,20 +1,100 @@
 # inbound-lead-routing
 
-Work in progress. A routing chain for a job search run like an outbound pipeline: recruiter emails, replies to prospecting and quick notes are cleaned, matched to the right company and person, and given a next action with a deadline in a CRM.
+Routes the messages of a job search run like an outbound pipeline (recruiter emails, LinkedIn notifications, replies to prospecting, quick notes) to a CRM queue, with a next action and a deadline, without creating the same company or person twice.
 
-Only fictional data is used in this repository.
+All the data in this repository is fictional.
 
-## Status
+## Why
 
-| Step | State |
-|---|---|
-| Data model and 100 labelled fictional events | done |
-| Routing chain (TypeScript): read, clean, match duplicates, enrich, filter, queue, due date | done |
-| CRM write without duplicates (HubSpot), exception queue | written and checked against a simulated HubSpot; first run on a real account next |
-| Deadlines and alerts on Telegram: daily summary, new urgent task, task late | written and checked offline; first run with a real bot next |
-| n8n on the VM: Docker, editor reached through an SSH tunnel, the jobs already on the VM left as they are | installed on the VM; the jobs already running there were checked before and after ([docs/deploy.md](docs/deploy.md)) |
-| n8n workflow calling the chain: the engine as an HTTP service next to n8n, reached by n8n only, with a journal that survives restarts | running on the VM with fictional data ([docs/deploy.md](docs/deploy.md)) |
-| Offline evaluation on held-out sets (42, 41 and 43 events), against a simple routing | done: results and the differences found in [docs/evaluation.md](docs/evaluation.md) |
+When a job search is run like prospecting, messages come from many sides at once: in-house recruiters, agencies that do not name their client, LinkedIn notifications, replies to prospecting emails, out-of-office messages, bounces, job alerts. Read one by one in an inbox:
+
+- the few messages that need an answer within a day or two sit among newsletters and alerts;
+- the same recruiter, writing from another address or through LinkedIn, ends up as a second contact;
+- an agency's first vague message and its later message naming the client are two separate threads;
+- follow-up dates ("not now, come back in March", "out of office until the 15th") are kept in mind, or lost.
+
+The chain reads each message once, decides what it is and what to do with it, files it under the right company, person and opportunity, and gives it a deadline. The rules it applies (remote or region, salary floor, role families) come from a settings file.
+
+## How it works
+
+```mermaid
+flowchart TD
+    IN["<b>Incoming message</b><br/>email, LinkedIn,<br/>reply to prospecting,<br/>quick note"]
+    READ["<b>Read</b><br/>type of message,<br/>role, place, salary,<br/>dates, who writes"]
+    MATCH["<b>Match</b><br/>same company,<br/>same person,<br/>same opportunity,<br/>already seen"]
+    RULES["<b>Rules from the settings</b><br/>remote or region<br/>salary floor<br/>role families"]
+    Q1["<b>act_today</b><br/>answer within<br/>2 business days"]
+    Q2["<b>follow_up</b><br/>a dated next step"]
+    Q3["<b>to_qualify</b><br/>a person decides"]
+    Q4["<b>decline</b><br/>closed, reason kept"]
+    Q5["<b>none</b><br/>noise or repeat,<br/>kept out of the CRM"]
+    CRM["<b>CRM write</b><br/>one company,<br/>one contact,<br/>one open task per thread"]
+    AL["<b>Alerts</b><br/>new urgent task<br/>daily summary<br/>task late"]
+
+    IN --> READ --> MATCH --> RULES
+    RULES --> Q1
+    RULES --> Q2
+    RULES --> Q3
+    RULES --> Q4
+    RULES --> Q5
+    Q1 --> CRM
+    Q2 --> CRM
+    Q3 --> CRM
+    Q4 --> CRM
+    CRM --> AL
+
+    classDef key fill:#e3eefb,stroke:#2f6fd0,stroke-width:2px,color:#111
+    classDef out fill:#f3f3f3,stroke:#999,color:#333
+    class MATCH,RULES key
+    class Q5 out
+```
+
+Replies to prospecting also act on the sequence that sent the first email: a reply, a bounce or an opt-out stops it, an out-of-office moves its next step after the return date, and an opt-out goes on a suppression list.
+
+## Example
+
+Some of the fictional messages, and what the chain does with them:
+
+| Message | Queue | What the chain does |
+|---|---|---|
+| In-house recruiter: Growth Ops Manager, full remote from Europe, salary above the floor | `act_today` | New company, contact and opportunity; task due in 2 business days |
+| The same recruiter, a few hours later, through LinkedIn | `act_today` | Filed under the same contact; the first deadline stands |
+| Agency: "marketing automation role, confidential client" | `to_qualify` | The hiring company is unknown: a person decides |
+| The same agency, now naming the client | `act_today` | Joined to the first opportunity, which is now complete |
+| CRM Manager in Lyon, on site | `decline` | Neither remote nor in the region set in the settings; reason kept |
+| Reply to prospecting: "not now, come back in March" | `follow_up` | Sequence stopped; next step on 1 March |
+| Out of office until 15 December | `follow_up` | Next step of the sequence moved to 16 December |
+| Reply to prospecting: "please do not contact me again" | `none` | Sequence stopped, address on the suppression list, no task |
+| Job alert, "12 new offers" | `none` | Kept out of the CRM |
+| The same message delivered twice | `none` | Recognised by its Message-ID; nothing new written |
+
+## Offline evaluation
+
+The rules were written with 100 labelled fictional messages in view, so agreeing with those shows nothing about new messages. Three more sets were written and labelled by hand, each committed before the chain was run on it, and compared with a simple routing that stands for an inbox filter and the defaults of a sequencer (it does not read the text of a message).
+
+| First run on each set | Set 1 (42) | Set 2 (41) | Set 3 (43) |
+|---|---|---|---|
+| Queue right, chain / simple routing | 39 / 19 | 39 / 21 | 37 / 21 |
+| Messages in `act_today` that belong there, chain | 10 of 10 | 15 of 16 | 14 of 18 |
+| Messages in `act_today` that belong there, simple routing | 12 of 29 | 14 of 28 | 14 of 30 |
+| Declines found, chain / simple routing | 6/6 · 0/6 | 5/5 · 0/5 | 3/4 · 0/4 |
+| Company right, chain / simple routing | 42 / 32 | 38 / 31 | 42 / 32 |
+
+The differences each set showed were fixed after its run, and the next set measured those fixes. The same person wrote the rules and the labels. Details, confusion tables and each difference: [docs/evaluation.md](docs/evaluation.md).
+
+## Where it runs
+
+```mermaid
+flowchart LR
+    SRC["Message sent<br/>to a webhook"] --> N8N["<b>n8n</b><br/>workflows kept as files<br/>in the repository"]
+    N8N -->|"one event"| ENG["<b>Routing engine</b><br/>HTTP service,<br/>journal kept<br/>across restarts"]
+    ENG -->|"decision"| N8N
+
+    classDef key fill:#e3eefb,stroke:#2f6fd0,stroke-width:2px,color:#111
+    class ENG key
+```
+
+`deploy/` runs n8n and the engine in Docker on a small Linux machine. The engine sits on a network that only n8n joins and has no way out to the internet; the editor is reached through an SSH tunnel, with no open port. See [docs/deploy.md](docs/deploy.md).
 
 ## Run
 
@@ -22,34 +102,24 @@ Requires Node 22.18 or later (TypeScript runs without a build step).
 
 ```sh
 node fixtures/build.ts   # rebuild the fixture files from fixtures/cases.ts and the held-out sets
-npm run replay           # run the chain on the fixtures and compare with the labels
-npm run evaluate         # run the chain and a simple routing on the first held-out set (-- --set holdout-2 or holdout-3 for the others)
-npm run alerts:preview   # print the alerts the fictional events would send
-npm test                 # check the fixture sets, the helpers, the replay, the CRM writer, the alerts and the evaluation
+npm run replay           # run the chain on the 100 messages and compare with the labels
+npm run evaluate         # chain and simple routing on held-out set 1 (-- --set holdout-2 or holdout-3 for the others)
+npm run alerts:preview   # print the alerts the fictional messages would send
+npm test                 # fixture sets, helpers, replay, CRM writer, alerts, evaluation
 ```
 
 ## Layout
 
-- `src/model.ts`: types for events, labels and CRM records
-- `src/route.ts`: the routing chain, one decision per event
-- `src/extract.ts`, `src/dates.ts`, `src/companies.ts`, `src/text.ts`: reading facts, dates and companies out of text
-- `src/memory.ts`: what the chain remembers between events
-- `src/replay.ts`: offline replay against the labels
-- `src/evaluate.ts`, `src/baseline.ts`: evaluation on the held-out set, and the simple routing it is compared with
-- `src/crm.ts`, `src/hubspot.ts`: write plan for each decision, and the HubSpot writer
-- `src/memory-hubspot.ts`: in-memory stand-in for HubSpot, used by the tests and the preview
-- `src/alerts.ts`, `src/watch.ts`, `src/telegram.ts`: what to tell the operator and when, one watch pass, the Telegram client
-- `src/preview-alerts.ts`: offline preview of the alerts on the fixtures
-- `src/server.ts`: the engine as an HTTP service for n8n, with its journal
-- `src/n8n-input.ts`: a mail as n8n's IMAP trigger gives it, turned into an event
-- `fixtures/`: the fictional world, the 100 cases and the generated files
-- `fixtures/holdout.ts`, `fixtures/holdout-2.ts`, `fixtures/holdout-3.ts` and their folders: the held-out cases, kept apart for the evaluation
-- `config/example.json`: demo settings (the real ones stay in `.local/`, never committed)
-- `deploy/vm/`: n8n and the engine on the VM (Compose file, install script for the VM, PowerShell script for the PC)
-- `deploy/n8n/`: the n8n workflows, as files
-- `docs/data-model.md`: queues, filters, due-date rules and fixture format
-- `docs/routing.md`: the routing rules, flags and missing fields
-- `docs/crm.md`: what is written to the CRM, and how duplicates are avoided
-- `docs/alerts.md`: the deadline alerts
-- `docs/evaluation.md`: how the held-out set was made, and the results
-- `docs/deploy.md`: how n8n and the engine are installed on the VM, and what was checked
+| Path | What it holds |
+|---|---|
+| `src/route.ts` | The routing chain, one decision per message |
+| `src/extract.ts`, `src/dates.ts`, `src/companies.ts`, `src/text.ts` | Reading facts, dates and companies out of text |
+| `src/memory.ts` | What the chain remembers between messages |
+| `src/crm.ts`, `src/hubspot.ts`, `src/memory-hubspot.ts` | Write plan for each decision, the HubSpot writer, and the in-memory stand-in used by the tests and the preview |
+| `src/alerts.ts`, `src/watch.ts`, `src/telegram.ts` | What to tell the operator and when, one watch pass, the Telegram client |
+| `src/replay.ts`, `src/evaluate.ts`, `src/baseline.ts` | Replay against the labels, evaluation on the held-out sets, the simple routing |
+| `src/server.ts`, `src/n8n-input.ts` | The engine as an HTTP service for n8n; a mail as n8n reads it, turned into an event |
+| `fixtures/` | The fictional world, the 100 labelled messages, the three held-out sets |
+| `config/example.json` | Demo settings (an operator's own settings stay in `.local/`, never committed) |
+| `deploy/vm/`, `deploy/n8n/` | Docker Compose file and install scripts; the n8n workflows |
+| `docs/` | [Data model](docs/data-model.md), [routing rules](docs/routing.md), [CRM write](docs/crm.md), [alerts](docs/alerts.md), [evaluation](docs/evaluation.md), [deployment](docs/deploy.md) |
