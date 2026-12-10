@@ -193,3 +193,7 @@ Against the simple routing, the picture is close to set 1: the chain's "answer t
 ## After these measures
 
 The differences found on set 2 are not fixed in the commit that measured them. Fixing them makes set 2 a seen set, and a new held-out set is needed to measure the fixes.
+
+The six set-2 differences were fixed afterwards (a polite no, an English acknowledgement counting in weeks, "je me permets de revenir vers vous" with a dated call, a salary written in full, a company named without its domain, a front-desk reply). Sets 1 and 2 are seen sets from then on: their scores no longer measure anything, and the fixes are measured on set 3 below.
+
+One set-1 label disagrees with a rule chosen after that set was frozen: h010 (an agency outside the reference list, client unnamed, "full remote" with no region) is labelled with the place known, while the rule documented in [routing.md](routing.md) asks for the place when the company is not a European company of the reference list. The label is left as it was frozen.

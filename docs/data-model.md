@@ -63,7 +63,7 @@ All dates are in Europe/Paris. A due date that falls on a weekend moves to the n
 | "après le 6" | the 7th (next month if the 6th has passed), or the next business day |
 | "après le 15 janvier", "after January 15" | the 16th of that month, or the next business day |
 | out of office "jusqu'au 15 décembre inclus" | next business day after that date |
-| "sous 10 jours" (application acknowledgement) | 10 calendar days later |
+| "sous 10 jours", "within two weeks" (application acknowledgement) | that many calendar days later (a week is 7 days) |
 | quick entry with no date | 1 business day later |
 | LinkedIn invitation sent | 3 business days later |
 | LinkedIn invitation accepted | 2 business days later |

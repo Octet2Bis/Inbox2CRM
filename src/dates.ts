@@ -98,6 +98,12 @@ function monthMentioned(t: string): number | null {
  * Due date announced in a message or a note, following the conventions in
  * docs/data-model.md. Returns null when the text names no date.
  */
+/** Small counts written in words: "within two weeks", "sous deux semaines". */
+const NUMBER_WORDS: Record<string, number> = {
+  un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, dix: 10, quinze: 15,
+  one: 1, a: 1, two: 2, three: 3, four: 4, five: 5, ten: 10,
+};
+
 export function dueFromText(text: string, from: Day): Day | null {
   const t = fold(text);
   const month = monthMentioned(t);
@@ -130,8 +136,11 @@ export function dueFromText(text: string, from: Day): Day | null {
     return onBusinessDay(first);
   }
 
-  const within = /\b(?:sous|dans|within|in)\s+(\d{1,2})\s+(?:jours|days)\b/.exec(t);
-  if (within) return onBusinessDay(addDays(from, Number(within[1])));
+  const within = new RegExp(`\\b(?:sous|dans|within|in)\\s+(\\d{1,2}|${Object.keys(NUMBER_WORDS).join('|')})\\s+(jours?|days?|semaines?|weeks?)\\b`).exec(t);
+  if (within) {
+    const n = NUMBER_WORDS[within[1]] ?? Number(within[1]);
+    return onBusinessDay(addDays(from, /^(semaine|week)/.test(within[2]) ? n * 7 : n));
+  }
 
   return null;
 }

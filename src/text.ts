@@ -24,9 +24,10 @@ const GENERIC_WORDS = new Set([
   'team', 'equipe', 'department', 'recrutement', 'recruitment', 'talent', 'talents', 'assistant', 'assistante',
   'service', 'support', 'jobs', 'job', 'alertes', 'alerts', 'linkedin', 'system', 'delivery', 'mail', 'hr', 'rh',
   'direction', 'contact', 'info', 'billing', 'news', 'weekly', 'hub', 'co', 'emploi', 'careers', 'people', 'admin',
+  'accueil', 'reception', 'secretariat', 'standard',
 ]);
 
-const GENERIC_LOCALS = /^(jobs?|careers?|recrutement|recruitment|talents?|hr|rh|hr-dept|contact|info|hello|team|no-?reply|noreply|admin|billing|news|alerts?|events?|notifications?|mailer-daemon|postmaster|support)$/;
+const GENERIC_LOCALS = /^(jobs?|careers?|recrutement|recruitment|talents?|hr|rh|hr-dept|contact|info|hello|team|no-?reply|noreply|admin|billing|news|alerts?|events?|notifications?|mailer-daemon|postmaster|support|accueil|reception|office|bonjour|secretariat|standard)$/;
 
 const PARTICLES = new Set(['de', 'du', 'des', 'le', 'la', 'van', 'von', 'der', 'den', 'da', 'di']);
 

@@ -22,6 +22,10 @@ Facts read from the subject and the body (signature removed): role, work mode (r
 
 A remote job is placed in Europe when the text names a configured region, a European country, or the EU in another form ("UE", "Union européenne", "European Union", EEA). With no region at all, the place counts as known only when the company is a European company of the reference list; otherwise it is asked for.
 
+Salaries are read as "48 k€", "£48k", or written in full ("£52,000", "48 000 €").
+
+A company outside the reference list that is named without its domain ("@ Quietfield" in a quick entry, "chez Quietfield" in a LinkedIn notification) is linked to a domain already seen in an earlier event when the domain is the name run together (`quietfield.example`). With no such domain, no company is set: a name alone would risk a second record for the same company once its domain shows up. A reply from a front desk (`accueil@`, `reception@`) is not filed as a person.
+
 A sender is an agency when the reference list says so, or, for a company outside it, when the message says it recruits for a client ("l'un de nos clients", "my client").
 
 The event is attached to an existing opportunity when it is in the same thread (`In-Reply-To`, or a `Re:` subject), when it comes from the person who opened it, or when it comes from someone else at a company with an open opportunity. A different role is a new opportunity. The facts of a follow-up are merged into the opportunity, and the filters run again on the merged facts: a recruiter who writes again about a declined role is declined again, unless the new message changes the reason.
@@ -47,7 +51,7 @@ LinkedIn messages follow the same path, using the quoted text of the notificatio
 |---|---|---|
 | opt-out ("STOP", "ne plus me contacter") | `none` | suppression list; the person is never put back in a sequence |
 | referral (an address at the same company, or "voyez avec", "je transfère à") | `act_today` | the person named is added as a contact |
-| no ("nous venons de recruter") | `none` | the opportunity is closed |
+| no ("nous venons de recruter", "ce n'est pas un besoin chez nous") | `none` | the opportunity is closed |
 | not now ("relancez-moi après le 6") | `follow_up` | due on the date given |
 | yes | `act_today` | a confirmed slot adds `meeting` |
 
@@ -88,8 +92,8 @@ A company in a country listed in `no_cold_email_countries` gets `no_cold_email_c
 | `hiring_company:<company>` | the client an agency names |
 | `same_opportunity_as:<event>` | another person writes about an opportunity already open |
 | `hiring_manager` | another person at the company writes about its open role |
-| `recruiter_follow_up` | the recruiter writes again ("je me permets de vous relancer") |
-| `interview_invite` | a dated slot with a time, to confirm or named as an interview |
+| `recruiter_follow_up` | the recruiter writes again ("je me permets de vous relancer", "je me permets de revenir vers vous") |
+| `interview_invite` | a dated slot with a time, to confirm, named as an interview, or asking if the operator is available for a call |
 | `interview_scheduling` | a booking link, or a link offered to pick a slot |
 | `gbp_salary` | salary stated in pounds, converted with the configured rate |
 | `prospect_company` | a new opening at a company being prospected (first email sent, no final answer) |

@@ -66,6 +66,8 @@ export class Memory {
   readonly prospectByMessageId = new Map<string, ProspectRecord>();
   /** Display names of companies missing from the reference data. */
   readonly companyNames = new Map<string, string>();
+  /** Domains of companies already seen in an event, to link a company later named without its domain. */
+  readonly seenDomains = new Set<string>();
   private readonly byEmail = new Map<string, string>();
 
   /** Prospects come from the sequence engine: known before their first email is sent. */

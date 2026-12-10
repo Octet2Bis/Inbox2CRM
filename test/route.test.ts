@@ -9,7 +9,7 @@ import { CompanyDirectory } from '../src/companies.ts';
 import { loadConfig } from '../src/config.ts';
 import { addBusinessDays, dueFromText, formatDay, returnFromAbsence } from '../src/dates.ts';
 import { jobFacts, parseQuickEntry, roleFromSubject, unwrapForward } from '../src/extract.ts';
-import type { CompanyReference, InboundEmail, OutboundMessage } from '../src/model.ts';
+import type { CompanyReference, InboundEmail, InboundTelegram, OutboundMessage } from '../src/model.ts';
 import { replayFixtures } from '../src/replay.ts';
 import { Router } from '../src/route.ts';
 
@@ -130,4 +130,34 @@ test('an agency outside the reference list, and other interview wording', () => 
   const booking = router.route(email('w3', ['Inès Caradec', 'ines@talentbridge.example'], 'Re: Lifecycle Manager',
     'Choisissez un créneau qui vous arrange : https://meet.talentbridge.example/ines'));
   assert.ok(booking.flags.includes('interview_scheduling'));
+});
+
+test('a polite no, salaries written in full, and acknowledgements that count in weeks', () => {
+  const router = new Router(config, companies, outbound);
+  const no = router.route(email('x1', ['Nora Vidal', 'nora.vidal@tidewell.example'], 'Re: Une question sur la croissance de Tidewell',
+    'Bonjour,\n\nNous n’avons aucun besoin sur ce sujet pour l’instant.\n\nNora', { 'in-reply-to': '<out-002@ops.example>' }));
+  assert.deepEqual([no.type, no.queue], ['prospect_reply_negative', 'none']);
+
+  const euros = jobFacts({ subject: 'Ops role', body: 'Full remote depuis la France, € 48 000 brut.' }, config, directory);
+  assert.deepEqual([euros.salaryEur, euros.currency], [48000, 'EUR']);
+  const dots = jobFacts({ subject: 'Ops role', body: 'Salaire : 45.000 euros.' }, config, directory);
+  assert.equal(dots.salaryEur, 45000);
+
+  assert.equal(formatDay(dueFromText('Nous revenons vers vous sous trois semaines.', day('2027-02-01'))!), '2027-02-22');
+  assert.equal(formatDay(dueFromText('We will be in touch within a week.', day('2027-02-01'))!), '2027-02-08');
+});
+
+test('a company named without its domain is linked to a domain already seen, never invented', () => {
+  const router = new Router(config, companies, outbound);
+  const before = router.route(email('y1', ['LinkedIn', 'invitations@linkedin.com'], 'Lina Morel a accepté votre invitation',
+    'Lina Morel\nHead of CRM chez Mistral Peak'));
+  assert.equal(before.company, null, 'no domain seen yet for Mistral Peak');
+  router.route(email('y2', ['Paul Girard', 'paul.girard@mistralpeak.example'], 'CRM Lead – full remote',
+    'Bonjour,\n\nMistral Peak recrute un·e CRM Lead en full remote depuis la France, 55 k€.\n\nPaul Girard'));
+  const quick: InboundTelegram = { id: 'y3', channel: 'telegram', received_at: '2026-12-14T19:00:00+01:00', text: '/contact Hugo Brun @ Mistral Peak — rencontré au salon' };
+  assert.equal(router.route(quick).company, 'mistralpeak.example');
+
+  const desk = router.route(email('y4', ['Accueil Tidewell', 'accueil@tidewell.example'], 'Re: Une question sur la croissance de Tidewell',
+    'Bonjour,\n\nMme Vidal est absente ce mois-ci, écrivez plutôt à l’équipe marketing.\n\nL’accueil', { 'in-reply-to': '<out-002@ops.example>' }));
+  assert.deepEqual([desk.type, desk.contact, desk.missing], ['third_party_reply', null, ['contact_name']]);
 });

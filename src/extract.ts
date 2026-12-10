@@ -186,6 +186,12 @@ const SALARY: Array<[RegExp, string]> = [
   [/£\s*(\d{2,3})\s*k(?:\s*[–-]\s*£?\s*(\d{2,3})\s*k)?/, 'GBP'],
   [/\$\s*(\d{2,3})\s*k(?:\s*[–-]\s*\$?\s*(\d{2,3})\s*k)?/, 'USD'],
   [/\b(\d{2,3})\s*k\s*(?:eur|euros)\b/, 'EUR'],
+  // Written in full: "£52,000", "€ 48 000", "52 000 €", "45.000 euros".
+  [/£\s*(\d{2,3})[\s,.]000\b/, 'GBP'],
+  [/€\s*(\d{2,3})[\s,.]000\b/, 'EUR'],
+  [/\$\s*(\d{2,3})[\s,.]000\b/, 'USD'],
+  [/\b(\d{2,3})[\s,.]000\s*(?:€|eur\b|euros\b)/, 'EUR'],
+  [/\b(\d{2,3})[\s,.]000\s*(?:£|gbp\b)/, 'GBP'],
 ];
 
 function salary(t: string, fx: Record<string, number>): { eur: number; currency: string } | null {

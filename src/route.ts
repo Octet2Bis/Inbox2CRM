@@ -96,19 +96,19 @@ const EUROPE = new Set(['FR', 'BE', 'NL', 'LU', 'DE', 'AT', 'CH', 'IT', 'ES', 'P
 // Patterns run on folded text (lower case, no accents, straight apostrophes).
 const SCAM = /\b(bank details|coordonnees bancaires|western union|gift cards?|cartes? cadeaux?)\b|\d[\d\s]*€\s*(?:\/|per|par)\s*(?:week|semaine|day|jour)\b/;
 const ABSENCE = /\b(absente?|en conge|out of office|absence|away until|on leave)\b/;
-const APPLICATION_ACK = /\b(bien recu votre candidature|received your application|candidature a bien ete recue|thank you for applying|merci pour votre candidature)\b/;
+const APPLICATION_ACK = /\b(bien recu votre candidature|received your application|candidature a bien ete recue|thank you for applying|thanks for applying|merci pour votre candidature|merci de votre candidature|merci d'avoir postule)\b/;
 const UNSUBSCRIBE = /^\s*stop\s*[.!]?\s*$|\b(ne plus me contacter|ne me contactez plus|desinscri\w*|unsubscribe|remove me|retirez-moi|stop emailing)\b/m;
 const REFERRAL_WORDING = /\b(voyez (?:plutot )?avec|voir avec|je transfere a|transfere a|mets en copie|met en copie|talk to|reach out to|speak to)\b/;
-const NEGATIVE = /\b(pas interesse\w*|not interested|venons de recruter|just hired|no thanks|non merci|pas pour nous|not for us|deja equipes?|we already have|nous avons deja)\b/;
+const NEGATIVE = /\b(pas interesse\w*|not interested|venons de recruter|just hired|no thanks|non merci|pas pour nous|not for us|deja equipes?|we already have|nous avons deja|pas (?:un |de )?besoins?|aucun besoin|no need|(?:we )?(?:don't|do not) need)\b/;
 const NOT_NOW = /\b(pas une priorite|not a priority|pas le moment|not the right time|reach out again|relancez-moi|recontactez-moi|revenez vers moi|reviens vers vous|get back to you|plus tard|later this year|je la regarde|je le regarde)\b/;
 const CONFIRMED_MEETING = /\b(c'est bon pour moi|je vous envoie une invitation|works for me|see you on|rendez-vous confirme|i'll send (?:you )?an invite)\b/;
-const RECRUITER_FOLLOW_UP = /\b(relanc\w*|follow(?:ing)?[- ]up|avez-vous bien recu|did you (?:get|see|receive)|still keen)\b/;
+const RECRUITER_FOLLOW_UP = /\b(relanc\w*|follow(?:ing)?[- ]up|avez-vous bien recu|did you (?:get|see|receive)|still keen|me permets de revenir vers vous|just circling back)\b/;
 const BOOKING = /https?:\/\/\S*(?:calendar|calendly|book|agenda|rdv)\S*|\bbook (?:the |a |your )?(?:first )?interview\b/;
 /** A link offered with words about picking a time: "pick a slot here: https://…", "réservez un créneau : https://…". */
 const BOOKING_LINK = /https?:\/\/\S+/;
 const BOOKING_WORDS = /\b(slots?|creneaux?|book\w*|reserv\w*|schedule|planifi\w*|pick a time|choose a time)\b/;
 /** A dated slot is an invitation when the message asks to confirm it or names the interview. */
-const INVITE_WORDS = /\b(confirm\w*|entretien|interview|rencontr\w*|meet)\b/;
+const INVITE_WORDS = /\b(confirm\w*|entretien|interview|rencontr\w*|meet|disponibles?|available|echange|appel|call)\b/;
 /** An agency missing from the reference list says it recruits for a client. */
 const AGENCY_WORDING = /\b(?:l'un de nos clients|un de nos clients|pour le compte d'un client|pour un client|pour (?:le compte de )?notre client(?:e)?|one of our clients|our client|my client|on behalf of (?:a|our|my) client)\b/;
 const WEEKDAY = /\b(lundi|mardi|mercredi|jeudi|vendredi|monday|tuesday|wednesday|thursday|friday)\b/;
@@ -179,6 +179,7 @@ export class Router {
 
   private finish(event: InboundEvent, d: Draft): Decision {
     const contact = d.contact ?? null;
+    if (d.company && !d.company.startsWith('name:')) this.memory.seenDomains.add(d.company);
     let duplicate_of: string | null = null;
     if (contact) {
       const first = this.firstEventOf.get(contact);
@@ -246,6 +247,20 @@ export class Router {
 
   private noise(event: InboundEvent, reason: string, flags: string[] = []): Decision {
     return this.finish(event, { type: 'noise', queue: 'none', crm_write: false, flags, reason });
+  }
+
+  /**
+   * A company named without its domain ("@ Quietfield", "VP Marketing chez Quietfield"): the reference list,
+   * then a domain already seen whose first label is the name run together (quietfield.example). Otherwise
+   * no company: a name alone is not enough to create one without risking a duplicate.
+   */
+  private companyFromName(name: string): { ref: CompanyReference | undefined; key: string | null } {
+    const ref = this.companies.byName(name) ?? this.companies.namedIn(name)[0];
+    if (ref) return { ref, key: ref.key };
+    const stem = slug(name).replace(/-/g, '');
+    const domain = stem ? [...this.memory.seenDomains].find((d) => d.split('.')[0].replace(/-/g, '') === stem) : undefined;
+    if (domain && !this.memory.companyNames.has(domain)) this.memory.companyNames.set(domain, name);
+    return { ref: undefined, key: domain ?? null };
   }
 
   private companyKeyOf(domain: string): string {
@@ -618,9 +633,9 @@ export class Router {
   /** Person and company from a notification: "Camille Rousseau" + "Talent Partner chez Brindle Labs". */
   private linkedInPerson(name: string, headline: string): { contact: ContactRecord; ref: CompanyReference | undefined; companyKey: string | null } {
     const companyName = /\s(?:chez|at|@)\s+(.+)$/i.exec(headline)?.[1]?.trim();
-    const ref = (companyName ? this.companies.byName(companyName) ?? this.companies.namedIn(companyName)[0] : undefined) ?? this.companies.namedIn(headline)[0];
-    const companyKey = ref?.key ?? (companyName ? `name:${slug(companyName)}` : null);
-    if (companyKey && !ref && companyName) this.memory.companyNames.set(companyKey, companyName);
+    const named = companyName ? this.companyFromName(companyName) : { ref: undefined, key: null };
+    const ref = named.ref ?? (named.key ? undefined : this.companies.namedIn(headline)[0]);
+    const companyKey = ref?.key ?? named.key;
     const contact = this.memory.findContact(name, companyKey) ?? this.memory.createContact(name, companyKey, null);
     if (!contact.companyKey && companyKey) contact.companyKey = companyKey;
     const title = headline.split(/\s(?:chez|at|@)\s/i)[0]?.trim();
@@ -680,9 +695,9 @@ export class Router {
     const days = this.config.follow_up_days;
 
     let ref = entry.domain ? this.companies.byDomain(entry.domain) : undefined;
-    if (!ref && entry.companyName) ref = this.companies.byName(entry.companyName) ?? this.companies.namedIn(entry.companyName)[0];
-    let companyKey: string | null = ref?.key ?? entry.domain ?? (entry.companyName ? `name:${slug(entry.companyName)}` : null);
-    if (companyKey && !ref && entry.companyName) this.memory.companyNames.set(companyKey, entry.companyName);
+    let companyKey: string | null = ref?.key ?? entry.domain;
+    if (!companyKey && entry.companyName) ({ ref, key: companyKey } = this.companyFromName(entry.companyName));
+    if (companyKey && !ref && entry.companyName && !this.memory.companyNames.has(companyKey)) this.memory.companyNames.set(companyKey, entry.companyName);
 
     const fullName = entry.name !== null && entry.name.trim().split(/\s+/).length >= 2;
     let contact = entry.email ? this.memory.contactByEmail(entry.email) : undefined;
