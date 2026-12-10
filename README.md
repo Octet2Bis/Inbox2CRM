@@ -2,19 +2,7 @@
 
 Routes what comes back to an outbound team (replies to sequences, inbound requests, partner introductions, out-of-office messages, bounces, opt-outs, LinkedIn notifications) to a CRM queue, with a next action and a deadline, without creating the same company or person twice.
 
-The demo runs on a fictional case: one person running a job search like prospecting, where recruiters play the part of inbound leads. All the data in this repository is fictional.
-
-## Why
-
-An outbound team does not only send. Everything that comes back lands in shared inboxes, among newsletters and automated mail, and read one by one:
-
-- the few messages that need an answer within a day or two sit among the rest;
-- the same person, writing from another address or through LinkedIn, ends up as a second contact;
-- a partner's first message, which does not name its client yet, and its later message naming it become two separate threads;
-- "not now, come back in March" or "out of office until the 15th" should move the sequence, and is left to memory;
-- an opt-out should stop every sequence and stay on a suppression list.
-
-The chain reads each message once, decides what it is and what to do with it, files it under the right company, person and opportunity, and gives it a deadline. The qualification rules (where, minimum value, target segment) come from a settings file.
+The demo runs on a fictional case: one person running a job search like prospecting, where recruiters play the part of inbound leads.
 
 ## How it works
 
@@ -52,6 +40,18 @@ flowchart TD
 
 Replies also act on the sequence that sent the first email: a reply, a bounce or an opt-out stops it, an out-of-office moves its next step after the return date, and an opt-out goes on a suppression list.
 
+## Why
+
+An outbound team does not only send. Everything that comes back lands in shared inboxes, among newsletters and automated mail, and read one by one:
+
+- the few messages that need an answer within a day or two sit among the rest;
+- the same person, writing from another address or through LinkedIn, ends up as a second contact;
+- a partner's first message, which does not name its client yet, and its later message naming it become two separate threads;
+- "not now, come back in March" or "out of office until the 15th" should move the sequence, and is left to memory;
+- an opt-out should stop every sequence and stay on a suppression list.
+
+The chain reads each message once, decides what it is and what to do with it, files it under the right company, person and opportunity, and gives it a deadline. The qualification rules (where, minimum value, target segment) come from a settings file.
+
 ## The demo case
 
 | In a sales team | In the demo |
@@ -77,20 +77,6 @@ Some of the fictional messages, and what the chain does with them:
 | Job alert, "12 new offers" | `none` | Kept out of the CRM |
 | The same message delivered twice | `none` | Recognised by its Message-ID; nothing new written |
 
-## Offline evaluation
-
-The rules were written with 100 labelled fictional messages in view, so agreeing with those shows nothing about new messages. Three more sets were written and labelled by hand, each committed before the chain was run on it, and compared with a simple routing that stands for an inbox filter and the defaults of a sequencer (it does not read the text of a message).
-
-| First run on each set | Set 1 (42) | Set 2 (41) | Set 3 (43) |
-|---|---|---|---|
-| Queue right, chain / simple routing | 39 / 19 | 39 / 21 | 37 / 21 |
-| Messages in `act_today` that belong there, chain | 10 of 10 | 15 of 16 | 14 of 18 |
-| Messages in `act_today` that belong there, simple routing | 12 of 29 | 14 of 28 | 14 of 30 |
-| Declines found, chain / simple routing | 6/6 · 0/6 | 5/5 · 0/5 | 3/4 · 0/4 |
-| Company right, chain / simple routing | 42 / 32 | 38 / 31 | 42 / 32 |
-
-The differences each set showed were fixed after its run, and the next set measured those fixes. The same person wrote the rules and the labels. Details, confusion tables and each difference: [docs/evaluation.md](docs/evaluation.md).
-
 ## Where it runs
 
 ```mermaid
@@ -105,30 +91,49 @@ flowchart LR
 
 `deploy/` runs n8n and the engine in Docker on a small Linux machine. The engine sits on a network that only n8n joins and has no way out to the internet; the editor is reached through an SSH tunnel, with no open port. See [docs/deploy.md](docs/deploy.md).
 
-## Run
+## Try it
 
-Requires Node 22.18 or later (TypeScript runs without a build step).
+Requires Node 22.18 or later; TypeScript runs as is, with no build step and nothing to install.
+
+Start the engine with the fictional demo settings, then send it a message:
 
 ```sh
-node fixtures/build.ts   # rebuild the fixture files from fixtures/cases.ts and the held-out sets
-npm run replay           # run the chain on the 100 messages and compare with the labels
-npm run evaluate         # chain and simple routing on held-out set 1 (-- --set holdout-2 or holdout-3 for the others)
-npm run alerts:preview   # print the alerts the fictional messages would send
-npm test                 # fixture sets, helpers, replay, CRM writer, alerts, evaluation
+node src/server.ts
+curl -s -X POST 'http://localhost:8080/route?dry=1' -H 'content-type: application/json' \
+  -d "$(grep '"id":"e001"' fixtures/events.jsonl)"
 ```
 
-## Layout
+Each answer is the decision for that message, with its reason and the records to write. For the recruiter message of the first example row:
+
+```json
+{
+  "type": "recruiter_approach",
+  "queue": "act_today",
+  "company": "brindle-labs.example",
+  "contact": "camille-rousseau",
+  "reason": "Passes the filters: answer within the deadline.",
+  "record": {
+    "company": { "name": "Brindle Labs", "domain": "brindle-labs.example", "country": "FR" },
+    "deal": { "name": "Growth Ops Manager – Brindle Labs", "amountEur": 55000, "stage": "new" }
+  }
+}
+```
+
+`npm run alerts:preview` prints the alerts the fictional messages would send over a week: each new urgent task, the morning summary, the tasks running late.
+
+## Inside
 
 | Path | What it holds |
 |---|---|
 | `src/route.ts` | The routing chain, one decision per message |
 | `src/extract.ts`, `src/dates.ts`, `src/companies.ts`, `src/text.ts` | Reading facts, dates and companies out of text |
 | `src/memory.ts` | What the chain remembers between messages |
-| `src/crm.ts`, `src/hubspot.ts`, `src/memory-hubspot.ts` | Write plan for each decision, the HubSpot writer, and the in-memory stand-in used by the tests and the preview |
+| `src/crm.ts`, `src/hubspot.ts` | Write plan for each decision, and the HubSpot writer |
 | `src/alerts.ts`, `src/watch.ts`, `src/telegram.ts` | What to tell the operator and when, one watch pass, the Telegram client |
-| `src/replay.ts`, `src/evaluate.ts`, `src/baseline.ts` | Replay against the labels, evaluation on the held-out sets, the simple routing |
 | `src/server.ts`, `src/n8n-input.ts` | The engine as an HTTP service for n8n; a mail as n8n reads it, turned into an event |
-| `fixtures/` | The fictional world, the 100 labelled messages, the three held-out sets |
+| `fixtures/` | The fictional world: companies, people and messages |
 | `config/example.json` | Demo settings (an operator's own settings stay in `.local/`, never committed) |
 | `deploy/vm/`, `deploy/n8n/` | Docker Compose file and install scripts; the n8n workflows |
-| `docs/` | [Data model](docs/data-model.md), [routing rules](docs/routing.md), [CRM write](docs/crm.md), [alerts](docs/alerts.md), [evaluation](docs/evaluation.md), [deployment](docs/deploy.md) |
+| `docs/` | [Data model](docs/data-model.md), [routing rules](docs/routing.md), [CRM write](docs/crm.md), [alerts](docs/alerts.md), [deployment](docs/deploy.md) |
+
+All companies, people and messages are fictional; domains end in `.example`.
