@@ -1,4 +1,4 @@
-# inbound-lead-routing
+# Inbox2CRM
 
 Routes what comes back to an outbound team (replies to sequences, inbound requests, partner introductions, out-of-office messages, bounces, opt-outs, LinkedIn notifications) to a CRM queue, with a next action and a deadline, without creating the same company or person twice.
 
