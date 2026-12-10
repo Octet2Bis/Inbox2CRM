@@ -1,28 +1,29 @@
 # inbound-lead-routing
 
-Routes the messages of a job search run like an outbound pipeline (recruiter emails, LinkedIn notifications, replies to prospecting, quick notes) to a CRM queue, with a next action and a deadline, without creating the same company or person twice.
+Routes what comes back to an outbound team (replies to sequences, inbound requests, partner introductions, out-of-office messages, bounces, opt-outs, LinkedIn notifications) to a CRM queue, with a next action and a deadline, without creating the same company or person twice.
 
-All the data in this repository is fictional.
+The demo runs on a fictional case: one person running a job search like prospecting, where recruiters play the part of inbound leads. All the data in this repository is fictional.
 
 ## Why
 
-When a job search is run like prospecting, messages come from many sides at once: in-house recruiters, agencies that do not name their client, LinkedIn notifications, replies to prospecting emails, out-of-office messages, bounces, job alerts. Read one by one in an inbox:
+An outbound team does not only send. Everything that comes back lands in shared inboxes, among newsletters and automated mail, and read one by one:
 
-- the few messages that need an answer within a day or two sit among newsletters and alerts;
-- the same recruiter, writing from another address or through LinkedIn, ends up as a second contact;
-- an agency's first vague message and its later message naming the client are two separate threads;
-- follow-up dates ("not now, come back in March", "out of office until the 15th") are kept in mind, or lost.
+- the few messages that need an answer within a day or two sit among the rest;
+- the same person, writing from another address or through LinkedIn, ends up as a second contact;
+- a partner's first message, which does not name its client yet, and its later message naming it become two separate threads;
+- "not now, come back in March" or "out of office until the 15th" should move the sequence, and is left to memory;
+- an opt-out should stop every sequence and stay on a suppression list.
 
-The chain reads each message once, decides what it is and what to do with it, files it under the right company, person and opportunity, and gives it a deadline. The rules it applies (remote or region, salary floor, role families) come from a settings file.
+The chain reads each message once, decides what it is and what to do with it, files it under the right company, person and opportunity, and gives it a deadline. The qualification rules (where, minimum value, target segment) come from a settings file.
 
 ## How it works
 
 ```mermaid
 flowchart TD
-    IN["<b>Incoming message</b><br/>email, LinkedIn,<br/>reply to prospecting,<br/>quick note"]
-    READ["<b>Read</b><br/>type of message,<br/>role, place, salary,<br/>dates, who writes"]
+    IN["<b>Incoming message</b><br/>email, LinkedIn,<br/>reply to a sequence,<br/>quick note"]
+    READ["<b>Read</b><br/>type of message,<br/>who writes, company,<br/>place, amount, dates"]
     MATCH["<b>Match</b><br/>same company,<br/>same person,<br/>same opportunity,<br/>already seen"]
-    RULES["<b>Rules from the settings</b><br/>remote or region<br/>salary floor<br/>role families"]
+    RULES["<b>Qualification rules</b><br/>from a settings file:<br/>where, minimum value,<br/>target segment"]
     Q1["<b>act_today</b><br/>answer within<br/>2 business days"]
     Q2["<b>follow_up</b><br/>a dated next step"]
     Q3["<b>to_qualify</b><br/>a person decides"]
@@ -49,9 +50,17 @@ flowchart TD
     class Q5 out
 ```
 
-Replies to prospecting also act on the sequence that sent the first email: a reply, a bounce or an opt-out stops it, an out-of-office moves its next step after the return date, and an opt-out goes on a suppression list.
+Replies also act on the sequence that sent the first email: a reply, a bounce or an opt-out stops it, an out-of-office moves its next step after the return date, and an opt-out goes on a suppression list.
 
-## Example
+## The demo case
+
+| In a sales team | In the demo |
+|---|---|
+| Inbound request from a prospect | A recruiter writing about a role |
+| Partner bringing a client it does not name yet | An agency presenting a role for an unnamed client |
+| Qualification rules: territory, minimum deal size, target segments | Remote or region, salary floor, role families |
+| Replies to sequences, out-of-office, bounces, opt-outs | The same, on the prospecting emails of the demo |
+| Deal | Opportunity: a role, or a prospecting thread |
 
 Some of the fictional messages, and what the chain does with them:
 

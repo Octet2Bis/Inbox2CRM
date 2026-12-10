@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Routes recruiter emails, prospecting replies and quick entries to a CRM queue with a next action and a deadline.",
+  "description": "Routes what comes back to an outbound team to a CRM queue, with a next action and a deadline, without duplicates.",
   "engines": {
     "node": ">=22.18"
   },
